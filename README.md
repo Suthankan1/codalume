@@ -100,9 +100,9 @@ For now, you can follow the repository to watch progress, open an issue to discu
 
 ## Contributing
 
-Contributions, questions, bug reports, and thoughtful feature proposals will be welcome. The contribution guide and community guidelines are being prepared as part of the repository foundation.
+Contributions, questions, bug reports, and thoughtful feature proposals are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change.
 
-Before opening a pull request, please check existing issues and describe the problem your change is intended to solve. Please do not submit generated or broad refactoring changes without a clear, reviewable scope.
+All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a suspected security vulnerability, follow [SECURITY.md](SECURITY.md) and do not disclose it in a public issue.
 
 ## Privacy
 
