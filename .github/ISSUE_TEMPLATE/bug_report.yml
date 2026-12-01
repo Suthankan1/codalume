@@ -1,0 +1,82 @@
+name: Bug report
+description: Report a reproducible problem in Codalume.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Codalume. Before submitting, please search existing issues for a similar report.
+
+        **Do not use this form to report security vulnerabilities.** Follow [SECURITY.md](https://github.com/Suthankan1/codalume/blob/main/SECURITY.md) instead.
+
+        Codalume is in early development. Some planned features are not implemented yet.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear, concise description of the problem.
+      placeholder: Describe the unexpected behaviour.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Provide the smallest sequence of steps that reproduces the problem.
+      placeholder: |
+        1. Run '...'
+        2. Use this input or configuration '...'
+        3. Observe the result '...'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened instead? Include relevant error messages if available.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Codalume version or commit
+      description: If applicable, provide the version or commit you tested. Write "not yet installed" if you are reporting a documentation or setup issue.
+      placeholder: e.g. 0.1.0 or commit SHA
+    validations:
+      required: false
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include relevant operating system, Python version, shell, and language/tool versions.
+      placeholder: |
+        OS:
+        Python:
+        Shell:
+        Relevant formatter/linter:
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Add relevant output. Remove access tokens, credentials, private source code, and other sensitive information before posting.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for a similar report.
+          required: true
+        - label: I removed secrets and sensitive information from this report.
+          required: true
