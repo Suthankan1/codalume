@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** The CLI and analysis engine are not yet implemented. Features described below are planned, not currently available. Codalume is not ready for production use.
+> **Project status: Early development.** The Python package and initial CLI are implemented. At this stage, the CLI only provides `--help` and `--version`; repository scanning, formatting, and readability analysis are not implemented yet. Codalume is not ready for production use.
 
 ## Why Codalume?
 
@@ -24,7 +24,7 @@ Existing formatters and linters solve important parts of this problem. Codalume'
 
 ## Planned capabilities
 
-The initial product is planned as a command-line tool with these capabilities:
+The product is planned to grow into a command-line tool with these capabilities:
 
 1. Discover a repository, its source files, and relevant configuration.
 2. Detect supported programming languages.
@@ -92,24 +92,53 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 
 ## Roadmap
 
-- [ ] Establish repository, packaging, documentation, and continuous integration foundations.
-- [ ] Implement the initial CLI and version/help commands.
+- [x] Establish repository, packaging, documentation, and initial continuous integration foundations.
+- [x] Implement the initial CLI and version/help commands.
 - [ ] Add repository and source-file discovery.
 - [ ] Integrate Python formatting and lint checks through Ruff.
 - [ ] Add normalized diagnostics and JSON reporting.
 - [ ] Add a safe diff and explicit write workflow.
 - [ ] Introduce explainable Python readability checks.
 - [ ] Expand language support.
-- [ ] Add GitHub Actions and IDE integrations.
+- [ ] Add richer GitHub Actions and IDE integrations.
 - [ ] Explore optional, review-first AI suggestions.
 
 Roadmap items may change as the project is implemented and evaluated.
 
-## Getting started
+## Development setup
 
-Codalume is under active initial development. There is no installable release or working CLI yet.
+### Requirements
 
-For now, you can follow the repository to watch progress, open an issue to discuss an idea, or contribute to project planning. Installation and usage instructions will be added when the first runnable version is available.
+- Python 3.11 or newer.
+- [uv](https://docs.astral.sh/uv/) for Python environment and dependency management.
+
+### Clone and install
+
+```bash
+git clone https://github.com/Suthankan1/codalume.git
+cd codalume
+uv sync --all-groups
+```
+
+On the first sync, uv resolves the project and development dependencies and creates a `uv.lock` lockfile. Keep that lockfile under version control when contributing so contributors and CI can use a consistent dependency resolution.
+
+### Run the CLI
+
+```bash
+uv run codalume --version
+uv run codalume --help
+```
+
+The current CLI foundation supports these two options only. Scanning and formatting commands will be added in later milestones.
+
+### Run quality checks
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv build
+```
 
 ## Contributing
 
