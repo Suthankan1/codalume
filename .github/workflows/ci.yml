@@ -27,6 +27,11 @@ jobs:
       - name: Install project and development dependencies
         run: uv sync --all-groups
 
+      - name: Smoke test installed CLI
+        run: |
+          uv run codalume --version
+          uv run codalume --help
+
       - name: Check formatting
         run: uv run ruff format --check .
 
