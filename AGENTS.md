@@ -8,7 +8,7 @@ Codalume is an open-source, local-first, language-independent code readability a
 
 The product direction is a Python modular monolith with a CLI-first interface. The intended core integrates established language-specific formatters and linters, adds explainable repository-aware readability analysis, and provides safe, reviewable changes.
 
-**Current status:** Codalume is in early development. Do not assume planned features, modules, commands, integrations, configuration options, or quality checks have been implemented. Inspect the repository before relying on them. Keep documentation accurate about what exists today versus what is planned.
+**Current status:** The Python package and initial Typer CLI are implemented. The CLI currently supports `--help` and `--version` only. Repository scanning, formatter/linter adapters for user projects, and readability analysis are not implemented. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
 
 ## 2. Core engineering principles
 
@@ -23,9 +23,18 @@ The product direction is a Python modular monolith with a CLI-first interface. T
 - Treat readability metrics as explainable signals, not universal judgments about code quality.
 - Do not claim that a feature is supported until it is implemented and tested.
 
-## 3. Architecture direction
+## 3. Architecture and technology
 
-The current intended architecture is a Python modular monolith with a CLI-first entry point. Introduce boundaries when they solve a real need; do not create empty modules simply to match a proposed future structure.
+The current architecture is a Python package with a CLI-first entry point. Keep it a modular monolith. Introduce internal boundaries when they solve a real need; do not create empty modules simply to match a proposed future structure.
+
+Current engineering stack:
+
+- Python 3.11 or newer.
+- `uv` for environment and dependency management.
+- Hatchling as the package build backend.
+- Typer for the CLI.
+- pytest for automated tests.
+- Ruff for formatting and linting Codalume's own Python code.
 
 Likely responsibilities as the product develops include:
 
@@ -40,12 +49,12 @@ Likely responsibilities as the product develops include:
 
 Keep language-specific tools behind narrow adapters. The core should not need to understand every formatter's unique output format or command-line options.
 
-Initial language rollout is planned to begin with Python and Ruff, then Java and Go, followed by other languages as the implementation and tests justify them. Treat this as a roadmap, not as a statement of current support.
+Initial language rollout is planned to begin with Python and Ruff, then Java and Go, followed by other languages as the implementation and tests justify them. Ruff currently checks Codalume's own source; do not claim that Codalume can yet scan or format arbitrary Python repositories.
 
 ## 4. Code quality and implementation practices
 
 - Use clear names, small cohesive functions, and explicit types for public interfaces.
-- Add type hints to public Python APIs as the Python codebase is established.
+- Add type hints to public Python APIs.
 - Handle expected errors explicitly and provide actionable messages; do not silently swallow failures.
 - Avoid unnecessary dependencies. Explain why a new runtime or development dependency is needed.
 - Keep functions and modules focused. Split code when doing so improves cohesion or testability, not merely to reduce line counts.
@@ -60,7 +69,14 @@ Initial language rollout is planned to begin with Python and Ruff, then Java and
 - Cover normal behaviour, invalid input, error paths, and safety-sensitive edge cases.
 - Tests must not depend on a developer's private files, credentials, or an uncontrolled network service.
 - Use temporary directories and controlled fixtures for filesystem tests.
-- Do not invent test, lint, type-check, or build commands. Inspect `pyproject.toml`, workflow files, and project documentation for the commands that actually exist.
+- Run the project checks from the repository root using the commands configured in `pyproject.toml`:
+  - `uv sync --all-groups` — install the project and all development dependency groups.
+  - `uv run pytest` — run the test suite.
+  - `uv run ruff check .` — run lint checks.
+  - `uv run ruff format --check .` — verify formatting without modifying files.
+  - `uv build` — build source and wheel distributions.
+  - `uv run codalume --version` and `uv run codalume --help` — smoke-test the installed CLI.
+- The first `uv sync` creates `uv.lock` if it is absent. Keep the lockfile committed so local development and CI share a reproducible dependency resolution.
 - Run the narrowest relevant checks first, followed by broader checks when appropriate.
 - Report which checks were run and any that could not be run.
 
