@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to Codalume!
 
-Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the CLI and analysis engine are not yet implemented, and project conventions will become more specific as the codebase takes shape.
+Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the Python package and initial CLI are available, but repository scanning, formatting integrations, and readability analysis are still being built.
 
 This guide explains how to propose changes and collaborate while the project is still taking shape.
 
@@ -10,13 +10,50 @@ This guide explains how to propose changes and collaborate while the project is 
 
 You can help by:
 
-- Reporting bugs once runnable functionality is available.
+- Reporting reproducible bugs in implemented functionality.
 - Proposing focused features or improvements.
 - Improving documentation and examples.
 - Reviewing open issues and pull requests.
 - Contributing tests, language adapters, or analysis rules as those areas are implemented.
 
 Questions and design discussions are welcome. Please search existing issues before opening a new one.
+
+## Local development setup
+
+### Requirements
+
+- Python 3.11 or newer.
+- [uv](https://docs.astral.sh/uv/) for environment and dependency management.
+
+### Clone and install
+
+```bash
+git clone https://github.com/Suthankan1/codalume.git
+cd codalume
+uv sync --all-groups
+```
+
+The first sync creates `uv.lock` if it does not exist. Commit the lockfile so contributors and CI use the same resolved dependencies.
+
+### Available checks
+
+Run these commands from the repository root:
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv build
+```
+
+Smoke-test the current CLI:
+
+```bash
+uv run codalume --version
+uv run codalume --help
+```
+
+The CLI currently supports only its help and version options. Do not assume repository scanning or formatting commands are available yet.
 
 ## Before making a substantial change
 
@@ -36,12 +73,10 @@ Please keep contributions focused and reviewable.
 - Explain the problem and why the change is useful.
 - Link related issues where applicable.
 - Update documentation when behaviour, configuration, or supported functionality changes.
-- Add or update tests for code changes when a test setup exists.
+- Add or update tests for code changes.
 - Run the relevant checks locally and include their results in the pull request description.
 - Avoid unrelated formatting or refactoring changes.
 - Do not commit credentials, tokens, private source code, generated build output, or local environment files.
-
-Until project tooling is established, do not assume that a particular formatter, test command, Python version, or release process has been finalized. The maintainers will document these requirements as they are introduced.
 
 ## Design principles
 
