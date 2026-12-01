@@ -1,0 +1,55 @@
+name: Feature request
+description: Suggest an improvement or a new capability for Codalume.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an idea for Codalume. Please search existing issues and discussions first.
+
+        Codalume is in early development. Not every proposed capability is part of the current roadmap, and substantial design changes should be discussed before implementation.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the user problem or workflow limitation. Focus on the problem rather than jumping straight to an implementation.
+      placeholder: As a developer, I find it difficult to...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Explain the capability or behaviour you would like Codalume to provide.
+    validations:
+      required: true
+  - type: textarea
+    id: users
+    attributes:
+      label: Who would benefit?
+      description: Which users or workflows would this help? For example, individual developers, AI-assisted developers, or engineering teams.
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Are there existing tools, workarounds, or alternative approaches?
+    validations:
+      required: false
+  - type: textarea
+    id: scope
+    attributes:
+      label: Additional context
+      description: Add examples, relevant links, language/tool details, or other context. Do not include private source code or secrets.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and discussions for a similar idea.
+          required: true
+        - label: I have described the user problem this proposal is intended to solve.
+          required: true
