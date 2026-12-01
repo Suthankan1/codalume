@@ -77,6 +77,19 @@ The current engineering direction is a Python modular monolith with a CLI-first 
 
 This architecture is a starting direction, not a promise that every planned component already exists. The design will evolve through small, tested increments.
 
+## AI coding agent guidance
+
+Codalume is intended to be developed and used with different AI coding assistants without tying the project to one provider.
+
+The repository keeps shared engineering guidance in [AGENTS.md](AGENTS.md). Agent-specific entry points are intentionally small and refer to that canonical guidance:
+
+- **OpenAI Codex and Cursor:** use the root `AGENTS.md`.
+- **Claude Code:** use [CLAUDE.md](CLAUDE.md), which imports the shared instructions.
+- **Gemini CLI:** use [GEMINI.md](GEMINI.md), which imports the shared instructions.
+- **GitHub Copilot:** use [.github/copilot-instructions.md](.github/copilot-instructions.md), which points to the shared instructions.
+
+Keep shared project conventions in `AGENTS.md` rather than maintaining conflicting copies for each agent. Add tool-specific rules only when a real compatibility need arises. These files guide coding agents; tests, review, and CI remain necessary to verify their changes.
+
 ## Roadmap
 
 - [ ] Establish repository, packaging, documentation, and continuous integration foundations.
