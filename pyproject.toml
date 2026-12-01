@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "codalume-cli"
-version = "0.1.0"
+dynamic = ["version"]
 description = "A local-first, repository-aware code readability and consistency tool."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,12 +27,21 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Topic :: Software Development :: Quality Assurance",
 ]
+dependencies = [
+    "typer>=0.15.3,<1.0",
+]
+
+[project.scripts]
+codalume = "codalume.cli:app"
 
 [dependency-groups]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+
+[tool.hatch.version]
+path = "src/codalume/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/codalume"]
