@@ -1,8 +1,10 @@
+import json
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
+from codalume import external_formatter
 from codalume.cli import app
 from codalume.discovery import executable
 from codalume.source_edit import supports_write
@@ -66,3 +68,59 @@ def test_terraform_syntax_error_identifies_file_without_printing_source(tmp_path
     assert "terraform failed on 'broken.tf'" in result.stderr
     assert "Invalid expression" in result.stderr
     assert "x=" not in result.stderr
+
+
+@requires_terraform
+def test_terraform_check_uses_only_fmt_and_reports_hcl_locations(tmp_path, monkeypatch):
+    source = tmp_path / "main.tf"
+    variables = tmp_path / "vars file.tfvars"
+    before = {
+        source: b'variable "answer" {\n  default=42\n}\n',
+        variables: b"answer=42\n",
+    }
+    for file, data in before.items():
+        file.write_bytes(data)
+    run_tool = external_formatter.run_tool
+    invocations = []
+
+    def record_command(command, **kwargs):
+        invocations.append(command[1:])
+        return run_tool(command, **kwargs)
+
+    monkeypatch.setattr(external_formatter, "run_tool", record_command)
+    args = ["check", str(tmp_path), "--language=terraform", "--format=json"]
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 1, result.stderr
+    findings = json.loads(result.stdout)["diagnostics"]
+    assert [(d["path"], d["line"], d["column"], d["code"]) for d in findings] == [
+        ("main.tf", 2, 1, "TF001"),
+        ("vars file.tfvars", 1, 1, "TF001"),
+    ]
+    assert {file: file.read_bytes() for file in before} == before
+    assert invocations == [["fmt", "-no-color", "-write=false", "-"]] * 2
+    assert set(tmp_path.iterdir()) == set(before)
+
+    source.write_bytes(b'variable "answer" {\n  default = 42\n}\n')
+    variables.write_bytes(b"answer = 42\n")
+    clean = runner.invoke(app, args)
+    assert clean.exit_code == 0, clean.stderr
+    assert json.loads(clean.stdout) == {"schema_version": 1, "diagnostics": []}
+    assert set(tmp_path.iterdir()) == set(before)
+
+
+@requires_terraform
+def test_terraform_check_failure_has_no_partial_json(tmp_path: Path) -> None:
+    earlier = tmp_path / "a.tfvars"
+    later = tmp_path / "z.tf"
+    earlier.write_bytes(b"x=1\n")
+    later.write_bytes(b"x=\n")
+
+    result = runner.invoke(app, ["check", str(tmp_path), "--language=terraform", "--format=json"])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "terraform failed on 'z.tf'" in result.stderr
+    assert earlier.read_bytes() == b"x=1\n"
+    assert later.read_bytes() == b"x=\n"

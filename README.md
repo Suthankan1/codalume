@@ -60,7 +60,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
 | JavaScript / TypeScript | Biome 2.6.9 | JavaScript and TypeScript formatting diagnostics |
 | C# | CSharpier 1.4.2 | |
-| Terraform | Terraform 1.16.3 | |
+| Terraform | Terraform 1.16.3 | Terraform formatting diagnostics |
 
 The versions above are verified for this candidate. Git is required when
 scanning a Git working tree. GitHub runs core checks with Python 3.11 on
@@ -305,6 +305,7 @@ still apply.
 ```bash
 codalume format [PATH] --language terraform --diff
 codalume format [PATH] --language terraform --write
+codalume check [PATH] --language terraform --format json
 ```
 
 Put [Terraform](https://developer.hashicorp.com/terraform/cli/commands/fmt) on
@@ -312,6 +313,9 @@ Put [Terraform](https://developer.hashicorp.com/terraform/cli/commands/fmt) on
 through stdin. The formatter uses the installed Terraform version's style and
 needs no initialization or provider installation. Codalume's normal discovery
 excludes apply, including downloaded modules under `.terraform`.
+`check --language terraform` reports `TF001` at the first changed line
+using the same read-only formatter proposal and supports text, JSON, and
+GitHub output.
 
 ### Format C# code
 

@@ -82,6 +82,7 @@ class CheckLanguage(StrEnum):
     java = Language.java
     javascript = Language.javascript
     typescript = Language.typescript
+    terraform = Language.terraform
 
 
 _FORMAT_LANGUAGE_NAMES = {
