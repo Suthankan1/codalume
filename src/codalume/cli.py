@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
-from codalume.diagnostics import Diagnostic, github_annotation
+from codalume.diagnostics import Diagnostic, DiagnosticLimitError, github_annotation
 from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
 from codalume.external_formatter import (
     BIOME_LANGUAGES,
@@ -92,7 +92,7 @@ def check(
     sources = _sources(path)
     try:
         findings = lint(sources, isolated=isolated)
-    except (RuffError, SourceError) as exc:
+    except (DiagnosticLimitError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
@@ -230,7 +230,7 @@ def readability(
             sources, max_function_lines=max_function_lines, max_nesting=max_nesting
         )
         findings = analyze(sources, limits)
-    except (ReadabilityError, SourceError) as exc:
+    except (DiagnosticLimitError, ReadabilityError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
     _report(findings, output, sources)

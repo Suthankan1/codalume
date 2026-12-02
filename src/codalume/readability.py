@@ -2,6 +2,7 @@
 
 import ast
 import tomllib
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -113,7 +114,7 @@ def _warning(file: Path, node: ast.stmt, code: str, message: str) -> Diagnostic:
     )
 
 
-def _analyze(file: Path, content: bytes, limits: Limits) -> list[Diagnostic]:
+def _analyze(file: Path, content: bytes, limits: Limits) -> Iterator[Diagnostic]:
     try:
         tree = ast.parse(content, filename=file.as_posix())
     except SyntaxError as exc:
@@ -122,54 +123,48 @@ def _analyze(file: Path, content: bytes, limits: Limits) -> list[Diagnostic]:
         end_column = max(1, exc.end_offset or column)
         if end_line == line:
             end_column = max(column, end_column)
-        return [
-            Diagnostic(
-                file.as_posix(),
-                line,
-                column,
-                end_line,
-                end_column,
-                "PY000",
-                f"Could not parse Python: {exc.msg}",
-                "error",
-            )
-        ]
+        yield Diagnostic(
+            file.as_posix(),
+            line,
+            column,
+            end_line,
+            end_column,
+            "PY000",
+            f"Could not parse Python: {exc.msg}",
+            "error",
+        )
+        return
     except (RecursionError, ValueError) as exc:
         raise ReadabilityError(f"Could not parse {file.as_posix()!r}: {exc}") from exc
 
-    findings = []
     for node in ast.walk(tree):
         if not isinstance(node, FUNCTIONS):
             continue
         lines = (node.end_lineno or node.lineno) - node.lineno + 1
         if lines > limits.max_function_lines:
-            findings.append(
-                _warning(
-                    file,
-                    node,
-                    "PY001",
-                    f"Function {node.name!r} spans {lines} lines "
-                    f"(limit {limits.max_function_lines}). "
-                    "Consider extracting a cohesive part if it can be named clearly.",
-                )
+            yield _warning(
+                file,
+                node,
+                "PY001",
+                f"Function {node.name!r} spans {lines} lines "
+                f"(limit {limits.max_function_lines}). "
+                "Consider extracting a cohesive part if it can be named clearly.",
             )
         block, depth = _deepest(node)
         if depth > limits.max_nesting:
-            findings.append(
-                _warning(
-                    file,
-                    block,
-                    "PY002",
-                    f"Function {node.name!r} reaches control-flow depth {depth} (limit "
-                    f"{limits.max_nesting}). "
-                    "Consider guard clauses or extracting a nested operation.",
-                )
+            yield _warning(
+                file,
+                block,
+                "PY002",
+                f"Function {node.name!r} reaches control-flow depth {depth} (limit "
+                f"{limits.max_nesting}). "
+                "Consider guard clauses or extracting a nested operation.",
             )
-    return findings
 
 
 def analyze(sources: SourceTree, limits: Limits) -> list[Diagnostic]:
-    findings = []
-    for file in sources.python_files:
-        findings.extend(_analyze(file, read_source(sources.root, file), limits))
-    return sorted_diagnostics(findings)
+    return sorted_diagnostics(
+        finding
+        for file in sources.python_files
+        for finding in _analyze(file, read_source(sources.root, file), limits)
+    )

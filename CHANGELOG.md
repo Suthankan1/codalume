@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bound lint and readability report collection. Oversized reports return status 2 before emitting findings.
+
 ## 0.1.0a1
 
 First alpha candidate for local CLI testing.

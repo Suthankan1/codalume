@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from codalume import ruff_adapter
+from codalume import diagnostics, ruff_adapter
 from codalume.cli import app
 from codalume.source_io import MAX_SOURCE_BYTES, SourceError, read_source
 
@@ -86,6 +86,35 @@ def test_check_reports_missing_ruff(tmp_path: Path, monkeypatch) -> None:
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "Ruff is required" in result.stderr
+
+
+@pytest.mark.parametrize("command", ["check", "readability"])
+def test_reports_over_the_limit_fail_without_partial_json(tmp_path: Path, monkeypatch, command):
+    monkeypatch.setattr(diagnostics, "_MAX_DIAGNOSTICS", 1)
+    if command == "check":
+        content = "import os\n"
+        options = ["--isolated"]
+    else:
+        content = "def sample():\n    return 1\n"
+        options = ["--max-function-lines=1"]
+    put(tmp_path, "a.py", content)
+    put(tmp_path, "b.py", content)
+
+    result = runner.invoke(app, [command, str(tmp_path), "--format=json", *options])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "report exceeds the collection limit" in result.stderr
+
+
+def test_report_text_budget_counts_encoded_bytes(monkeypatch) -> None:
+    finding = diagnostics.Diagnostic("é.py", 1, 1, 1, 2, "F401", "é", "error")
+    monkeypatch.setattr(diagnostics, "_MAX_DIAGNOSTIC_TEXT_BYTES", 16)
+
+    assert diagnostics.sorted_diagnostics(iter([finding])) == [finding]
+    monkeypatch.setattr(diagnostics, "_MAX_DIAGNOSTIC_TEXT_BYTES", 15)
+    with pytest.raises(diagnostics.DiagnosticLimitError):
+        diagnostics.sorted_diagnostics(iter([finding]))
 
 
 def test_analysis_refuses_oversized_source_but_scan_lists_it(tmp_path: Path) -> None:
