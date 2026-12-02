@@ -28,6 +28,7 @@ def test_biome_lint_requires_explicit_isolation(tmp_path: Path, language: str) -
 
 @pytest.mark.parametrize("version", [None, b"Version: 2.6.10\n"])
 def test_biome_lint_reports_missing_or_unsupported_tool(tmp_path, monkeypatch, version):
+    (tmp_path / "sample.js").write_bytes(b"let value = 1;\n")
     monkeypatch.setattr(biome, "executable", lambda _: None if version is None else "biome")
     monkeypatch.setattr(
         biome,

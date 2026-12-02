@@ -74,6 +74,9 @@ def _normalize(file: Path, output: bytes, max_parameters: int) -> Iterator[Diagn
 
 def analyze_go(sources: SourceTree, max_parameters: int) -> list[Diagnostic]:
     """Report parameter counts using source snapshots and a trusted local helper."""
+    files = sources.files_for(Language.go)
+    if not files:
+        return []
     tool = executable(GO_READABILITY_EXECUTABLE)
     if tool is None:
         raise ReadabilityError(
@@ -82,7 +85,7 @@ def analyze_go(sources: SourceTree, max_parameters: int) -> list[Diagnostic]:
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GO")}
 
     def findings() -> Iterator[Diagnostic]:
-        for file in sources.files_for(Language.go):
+        for file in files:
             content = read_source(sources.root, file)
             try:
                 result = run_tool([tool], cwd=sources.root, env=env, content=content)

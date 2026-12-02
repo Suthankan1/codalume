@@ -228,6 +228,7 @@ def test_javascript_check_output_and_native_exclusion(tmp_path: Path) -> None:
 
 
 def test_javascript_check_requires_biome(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "sample.js").write_bytes(b"let value = 1;\n")
     monkeypatch.setattr(external_formatter, "executable", lambda _: None)
     result = runner.invoke(app, ["check", str(tmp_path), "--language=javascript", "--format=json"])
     assert result.exit_code == 2

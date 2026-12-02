@@ -80,6 +80,9 @@ def _external_format_proposals(
     sources: SourceTree, language: Language, *, isolated: bool
 ) -> Generator[SourceChange, None, None]:
     name, *arguments = COMMANDS[language]
+    files = sources.files_for(language)
+    if not files:
+        return
     tool = executable(name)
     if tool is None:
         raise ExternalFormatError(f"{name} is required. Put its executable on PATH.")
@@ -101,7 +104,7 @@ def _external_format_proposals(
         with workspace as cwd:
             if isolated:
                 arguments.extend(("--config-path", str(cwd / "biome.json")))
-            yield from _format_sources(sources, language, [tool, *arguments], env, cwd)
+            yield from _format_sources(sources.root, files, name, [tool, *arguments], env, cwd)
     except BiomeError as exc:
         raise ExternalFormatError(str(exc)) from exc
     except OSError as exc:
@@ -109,15 +112,19 @@ def _external_format_proposals(
 
 
 def _format_sources(
-    sources: SourceTree, language: Language, command: list[str], env: dict[str, str], cwd: Path
+    root: Path,
+    files: tuple[Path, ...],
+    name: str,
+    command: list[str],
+    env: dict[str, str],
+    cwd: Path,
 ) -> Iterator[SourceChange]:
-    name = COMMANDS[language][0]
     proposals = EditProposals()
-    for file in sources.files_for(language):
-        before = read_snapshot(sources.root, file)
+    for file in files:
+        before = read_snapshot(root, file)
         invocation = command.copy()
         if filename_option := FILENAME_OPTIONS.get(name):
-            filename = file if cwd == sources.root else Path(f"stdin{file.suffix}")
+            filename = file if cwd == root else Path(f"stdin{file.suffix}")
             invocation.extend((filename_option, str(cwd / filename)))
         try:
             result = run_tool(

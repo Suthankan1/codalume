@@ -45,6 +45,7 @@ def test_go_readability_reports_threshold_errors(tmp_path, options, message):
 
 
 def test_go_readability_requires_optional_helper(tmp_path, monkeypatch):
+    (tmp_path / "sample.go").write_bytes(b"package demo\n")
     monkeypatch.setattr(go_readability, "executable", lambda name: None)
 
     result = runner.invoke(app, arguments(tmp_path))
