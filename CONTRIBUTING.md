@@ -94,6 +94,9 @@ Contributions should support the project's intended direction:
 - Prefer established language-specific formatters and linters over reimplementing them.
 - Respect repository configuration and existing conventions.
 - Keep Ruff and Biome configuration isolation opt-in and test it alongside native configuration.
+- When changing Ruff execution, run the Ruff check and GitHub output tests
+  (`uv run --locked pytest tests/unit/test_check.py tests/unit/test_github_output.py`). These tests cover snapshot input,
+  native path settings, output order and locations, and empty stdout on operational errors.
 - Keep read-only analysis separate from operations that modify files.
 - Make proposed changes inspectable and require explicit intent before writing.
 - Keep deterministic formatting and safe lint fixes separate from semantic refactoring.
