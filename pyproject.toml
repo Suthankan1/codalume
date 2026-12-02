@@ -21,7 +21,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
@@ -30,6 +29,12 @@ classifiers = [
 dependencies = [
     "typer>=0.15.3,<1.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Suthankan1/codalume"
+Documentation = "https://github.com/Suthankan1/codalume#readme"
+Issues = "https://github.com/Suthankan1/codalume/issues"
+Changelog = "https://github.com/Suthankan1/codalume/blob/main/CHANGELOG.md"
 
 [project.scripts]
 codalume = "codalume.cli:app"

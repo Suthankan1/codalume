@@ -30,7 +30,10 @@ Do not access, modify, or delete data that does not belong to you; disrupt servi
 
 ## Supported versions
 
-There are currently no stable released versions of Codalume. Security fixes, when applicable, will be made against the actively maintained development branch. Supported release versions will be documented here once releases begin.
+Codalume currently ships pre-releases. Security fixes, when applicable,
+land on the actively maintained `main` branch. Use the latest alpha or
+review `main` for fixes. Separate maintenance branches for earlier alphas
+are outside the current support scope.
 
 ## Scope
 
