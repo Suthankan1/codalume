@@ -10,6 +10,14 @@ from codalume.source_io import read_snapshot
 _BIOME = ("biome", "format", "--colors=off")
 
 COMMANDS = {
+    Language.csharp: (
+        "csharpier",
+        "format",
+        "--no-cache",
+        "--no-msbuild-check",
+        "--log-level",
+        "Error",
+    ),
     Language.go: ("gofmt",),
     Language.javascript: _BIOME,
     Language.typescript: _BIOME,
@@ -25,8 +33,18 @@ COMMANDS = {
         "-",
     ),
 }
-JAVA_STARTUP_ENV = frozenset(
-    {"JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "CLASSPATH"}
+FILENAME_OPTIONS = {"biome": "--stdin-file-path", "csharpier": "--stdin-path"}
+STARTUP_ENV = frozenset(
+    {
+        "JAVA_TOOL_OPTIONS",
+        "_JAVA_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "CLASSPATH",
+        "DOTNET_STARTUP_HOOKS",
+        "DOTNET_ADDITIONAL_DEPS",
+        "DOTNET_SHARED_STORE",
+        "CORECLR_ENABLE_PROFILING",
+    }
 )
 
 
@@ -42,17 +60,18 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
     env = {
         key: value
         for key, value in os.environ.items()
-        if key.upper() not in JAVA_STARTUP_ENV
-        and not key.upper().startswith(("GO", "BIOME_", "TF_"))
+        if key.upper() not in STARTUP_ENV and not key.upper().startswith(("GO", "BIOME_", "TF_"))
     }
     if name == "terraform":
         env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
+    if name == "csharpier":
+        env.update(DOTNET_CLI_TELEMETRY_OPTOUT="1")
     changes = []
     for file in sources.files_for(language):
         before = read_snapshot(sources.root, file)
         command = [tool, *arguments]
-        if name == "biome":
-            command.append(f"--stdin-file-path={sources.root / file}")
+        if filename_option := FILENAME_OPTIONS.get(name):
+            command.extend((filename_option, str(sources.root / file)))
         try:
             result = subprocess.run(
                 command,
@@ -72,6 +91,9 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
                 result.stderr.decode("utf-8", errors="replace").strip().partition("\n")[0][:300]
             )
             raise ExternalFormatError(f"{name} failed on {file.as_posix()!r}: {detail!r}")
+        if name == "csharpier" and not result.stdout:
+            # CSharpier emits no bytes for ignored or generated files.
+            continue
         if before.content != result.stdout:
             changes.append(SourceChange(file, before, result.stdout))
     return changes

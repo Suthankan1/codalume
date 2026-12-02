@@ -58,7 +58,7 @@ uv run --locked codalume format src
 uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 ```
 
-Put Git, `gofmt`, `google-java-format`, `biome`, and `terraform` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0, Biome 2.6.9, and Terraform 1.16.3 binaries. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS. See [CI and editor examples](docs/integrations.md) for using Codalume in another project.
+Put Git, `gofmt`, `google-java-format`, `biome`, `terraform`, and `csharpier` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0, Biome 2.6.9, Terraform 1.16.3, and CSharpier 1.4.2 packages. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS. See [CI and editor examples](docs/integrations.md) for using Codalume in another project.
 
 ## Before making a substantial change
 

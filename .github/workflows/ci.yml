@@ -92,6 +92,23 @@ jobs:
           unzip -q "$archive" terraform -d "$formatter_dir"
           chmod u+x "$formatter_dir/terraform"
 
+      - name: Set up CSharpier test executable
+        if: runner.os == 'Linux'
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+          DOTNET_NOLOGO: "1"
+        run: |
+          formatter_dir="$RUNNER_TEMP/codalume-test-tools"
+          package_dir="$RUNNER_TEMP/codalume-csharpier-package"
+          package="$package_dir/csharpier.1.4.2.nupkg"
+          mkdir -p "$package_dir"
+          curl --fail --silent --show-error --location --output "$package" \
+            https://api.nuget.org/v3-flatcontainer/csharpier/1.4.2/csharpier.1.4.2.nupkg
+          printf '%s  %s\n' a14a8c6b7f3ccf6362e10dc4d6904855d470a11550e43fb7cfd5a9435aa8a6cd "$package" \
+            | sha256sum --check --strict
+          dotnet tool install csharpier --version 1.4.2 --tool-path "$formatter_dir" \
+            --source "$package_dir" --allow-roll-forward
+
       - name: Run tests
         run: uv run --locked pytest
 
