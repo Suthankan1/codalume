@@ -102,6 +102,7 @@ Codalume will inspect developer repositories, which may contain private source c
 - Handle symlinks and path traversal deliberately; do not allow a discovered path to escape the selected project root unintentionally.
 - Respect ignore rules and exclude generated, vendored, and build output where configured.
 - Do not overwrite, delete, or modify user files during discovery or analysis.
+- Reject files with special permission bits before a guarded write.
 - Invoke external tools with argument arrays and without shell interpolation. Do not construct shell commands from repository content or user-controlled values.
 - Apply explicit working directories, timeouts, and controlled environment handling to subprocesses.
 - Use the shared tool runner to enforce the deadline and capture limits. Tool input and output are staged in private temporary files outside the project by default.

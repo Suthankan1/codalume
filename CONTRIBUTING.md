@@ -96,6 +96,7 @@ Contributions should support the project's intended direction:
 - Keep deterministic formatting and safe lint fixes separate from semantic refactoring.
 - Keep source and readability settings reads within their documented size limit.
 - Keep the before-and-after edit budget consistent across formatter adapters.
+- Verify that guarded-write preflight rejects unsupported file metadata before any replacement.
 - Run native tools through the shared runner so deadline and output checks apply consistently.
 - Keep AI integrations optional; never make an LLM a requirement for core functionality.
 - Avoid unnecessary network access, telemetry, and source-code uploads.
