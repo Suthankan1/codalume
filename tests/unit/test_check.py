@@ -68,6 +68,18 @@ def test_check_reports_invalid_config_without_json_stdout(tmp_path: Path) -> Non
     assert "Ruff failed" in result.stderr
 
 
+def test_isolated_check_uses_ruff_defaults_with_invalid_project_config(tmp_path: Path) -> None:
+    put(tmp_path, "ruff.toml", "invalid = [")
+    source = put(tmp_path, "file.py", "import os\n")
+
+    result = runner.invoke(app, ["check", str(tmp_path), "--isolated", "--format=json"])
+
+    assert result.exit_code == 1
+    assert result.stderr == ""
+    assert [item["code"] for item in json.loads(result.stdout)["diagnostics"]] == ["F401"]
+    assert source.read_bytes() == b"import os\n"
+
+
 def test_check_reports_missing_ruff(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(ruff_adapter, "executable", lambda _: None)
     result = runner.invoke(app, ["check", str(tmp_path)])

@@ -133,6 +133,36 @@ def test_fix_refuses_native_configuration_that_promotes_unsafe_edits(tmp_path: P
     assert source.read_bytes() == original
 
 
+def test_isolated_fix_uses_default_fix_safety(tmp_path: Path) -> None:
+    (tmp_path / "ruff.toml").write_text('[lint]\nextend-safe-fixes = ["F841"]\n', encoding="utf-8")
+    source = tmp_path / "file.py"
+    original = b"import os\n\ndef func():\n    unused = 1\n"
+    source.write_bytes(original)
+
+    result = runner.invoke(app, ["fix", str(tmp_path), "--isolated", "--diff"])
+
+    assert result.exit_code == 1
+    assert "-import os" in result.stdout
+    assert "-    unused" not in result.stdout
+    assert source.read_bytes() == original
+
+
+def test_isolated_format_uses_ruff_default_style(tmp_path: Path) -> None:
+    (tmp_path / "ruff.toml").write_text('[format]\nquote-style = "single"\n', encoding="utf-8")
+    (tmp_path / "file.py").write_bytes(b"x='test'\n")
+
+    result = runner.invoke(app, ["format", str(tmp_path), "--isolated", "--diff"])
+
+    assert result.exit_code == 1
+    assert '+x = "test"' in result.stdout
+
+
+def test_isolated_format_reports_unsupported_language(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["format", str(tmp_path), "--isolated", "--language=go"])
+    assert result.exit_code == 2
+    assert "--isolated is only available for Python" in result.stderr
+
+
 def test_edit_modes_are_mutually_exclusive(tmp_path: Path) -> None:
     result = runner.invoke(app, ["format", str(tmp_path), "--diff", "--write"])
     assert result.exit_code == 2
