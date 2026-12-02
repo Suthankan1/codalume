@@ -13,6 +13,7 @@
 - Add TypeScript formatting diagnostics through `check --language typescript`.
 - Add JavaScript formatting diagnostics through `check --language javascript`.
 - Add Java formatting diagnostics through `check --language java`.
+- Reject `check --isolated` for languages that lack an isolated check mode.
 
 ## 0.1.0a2
 

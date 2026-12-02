@@ -203,6 +203,10 @@ commands return a clean result without looking up that language's executable.
 Directory discovery, argument validation, readability settings, and platform
 requirements for `--write` still apply.
 
+Use `--isolated` with Python, JavaScript, or TypeScript checks and formatting.
+`check --lint` requires `--isolated` and JavaScript or TypeScript. Unsupported
+option combinations return status 2 with a message on stderr and empty stdout.
+
 ### Check Python code
 
 `codalume check [PATH] [--format text|json|github]` lints the Python files selected by
