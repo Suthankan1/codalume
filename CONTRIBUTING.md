@@ -35,6 +35,9 @@ uv sync --locked --all-groups
 
 Run `uv lock` when changing dependency declarations and commit the updated lockfile with the change.
 
+The package version lives in `src/codalume/__init__.py`. Locked sync uses
+that file to refresh editable metadata after a version change.
+
 ### Available checks
 
 Run these commands from the repository root:
