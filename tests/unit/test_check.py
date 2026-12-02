@@ -145,3 +145,64 @@ def test_source_rejects_replaced_links_and_escape(tmp_path: Path) -> None:
     for name in ("linked.py", "parent/data.py", "../outside/data.py"):
         with pytest.raises(SourceError):
             read_source(root.resolve(), Path(name))
+
+
+@pytest.mark.parametrize("isolated", [False, True], ids=["native", "isolated"])
+def test_per_file_settings_preserve_paths_and_order_across_formats(tmp_path, isolated):
+    put(tmp_path, "ruff.toml", 'extend-exclude = ["skip.py"]\n')
+    put(
+        tmp_path,
+        "nested/ruff.toml",
+        'extend = "../ruff.toml"\n[lint.per-file-ignores]\n"ignored name.py" = ["F401"]\n',
+    )
+    names = ["z.py", "skip.py", "nested/ignored name.py", "a file.py"]
+    for name in names:
+        put(tmp_path, name, "\nimport os\n")
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    expected = sorted(names) if isolated else ["a file.py", "z.py"]
+    args = ["check", str(tmp_path), *(["--isolated"] if isolated else [])]
+    message = "`os` imported but unused"
+    for output in ["text", "json", "github"]:
+        result = runner.invoke(app, [*args, "--format", output])
+        assert result.exit_code == 1, result.stderr
+        assert result.stderr == ""
+        if output == "json":
+            items = json.loads(result.stdout)["diagnostics"]
+            assert [
+                (d["path"], d["line"], d["column"], d["code"], d["message"]) for d in items
+            ] == [(p, 2, 8, "F401", message) for p in expected]
+        elif output == "github":
+            assert result.stdout.splitlines() == [
+                f"::error file={p},line=2,col=8,title=F401::{message}" for p in expected
+            ]
+        else:
+            assert result.stdout.splitlines() == [f"{p}:2:8 F401 {message}" for p in expected]
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+    assert not list(tmp_path.rglob(".ruff_cache"))
+
+
+def test_check_uses_snapshot_bytes_with_the_original_filename(tmp_path, monkeypatch):
+    put(tmp_path, "source.py", "value = 1\n")
+    monkeypatch.setattr(ruff_adapter, "read_source", lambda root, file: b"import os\n")
+    result = runner.invoke(app, ["check", str(tmp_path), "--isolated"])
+    assert result.exit_code == 1
+    assert result.stdout == "source.py:1:8 F401 `os` imported but unused\n"
+
+
+@pytest.mark.parametrize("output", ["text", "json", "github"])
+def test_late_malformed_ruff_output_discards_earlier_findings(tmp_path, monkeypatch, output):
+    put(tmp_path, "a.py", "import os\n")
+    put(tmp_path, "z.py", "import sys\n")
+    run_ruff = ruff_adapter.run_ruff
+
+    def malformed_last(tool, root, file, content, *arguments):
+        result = run_ruff(tool, root, file, content, *arguments)
+        if file.name == "z.py":
+            result.stdout = b"{"
+        return result
+
+    monkeypatch.setattr(ruff_adapter, "run_ruff", malformed_last)
+    result = runner.invoke(app, ["check", str(tmp_path), "--isolated", "--format", output])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "invalid JSON diagnostics for 'z.py'" in result.stderr
