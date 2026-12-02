@@ -11,14 +11,19 @@ The product direction is a Python modular monolith with a CLI-first interface. T
 See [CHANGELOG.md](CHANGELOG.md) for the alpha candidate. The Typer CLI
 supports help, version, read-only source discovery with `scan`, diagnostics
 with `check` and `readability`, and previews or explicit writes with
-`format` and `fix`. Python is the default language.
+`format` and `fix`. Python is the default language. `doctor` reports
+executable availability on PATH and platform support for guarded writes.
+`audit` uses an explicit mixed-language plan from repeated `--check` flags
+or a scoped `.codalume.toml` selected with `--policy`.
 
 `check` runs Python lint through Ruff and reports formatting findings for
 Go, Java, JavaScript, TypeScript, Terraform, and C#. JavaScript and
 TypeScript also support built-in Biome lint through explicit `--lint --isolated`.
 Python readability reports function span, nesting, and optional parameter
-counts. Go readability requires the optional local helper and an explicit
-`--max-parameters` threshold. `fix` offers safe Ruff fixes.
+counts. Go readability requires the optional local helper and explicit
+thresholds for function span, control-flow nesting, or parameter count.
+JavaScript and TypeScript readability use isolated Biome with an explicit
+`--max-complexity` threshold. `fix` offers safe Ruff fixes.
 
 Inspect the repository before relying on planned features, modules,
 integrations, or configuration options. Keep documentation aligned with
@@ -71,9 +76,12 @@ disabled. `--isolated` lets Python `check`, `format`, and `fix` use Ruff
 defaults. Python `check` disables fixes and bounds its worker window.
 
 External formatter checks report the first changed line from the same
-proposal used by `format`. Isolated Biome lint validates the pinned 2.6.9
-reporter and uses a bounded snapshot outside the project. The optional Go
-helper reads stdin and uses the standard Go parser.
+proposal used by `format`. Isolated Biome lint and cognitive complexity
+validate the pinned 2.6.9 reporter and use bounded snapshots outside the
+project. The optional Go helper reads stdin and uses the standard Go parser.
+`doctor` shares executable names and passive lookup with the adapters and
+Git discovery. Audit reuses check dispatch and applies the shared report
+limits to combined findings.
 
 Keep JSON diagnostics stable within their schema version. Document each
 readability rule's measurement and rationale. Use workflow-command
