@@ -30,21 +30,25 @@ class SourceChange:
 class EditProposals:
     def __init__(self) -> None:
         self.changes: list[SourceChange] = []
-        self._retained_bytes = 0
+        self._proposed_bytes = 0
 
     def add(self, file: Path, before: SourceSnapshot, after: bytes) -> None:
+        self.changes.append(self.propose(file, before, after))
+
+    def propose(self, file: Path, before: SourceSnapshot, after: bytes) -> SourceChange:
+        """Charge the proposal budget and return a change for immediate use."""
         if len(after) > MAX_SOURCE_BYTES:
             limit = MAX_SOURCE_BYTES // (1024 * 1024)
             raise SourceError(f"Proposed output for {file.as_posix()!r} exceeds {limit} MiB.")
-        retained_bytes = self._retained_bytes + len(before.content) + len(after)
-        if retained_bytes > _MAX_CHANGE_BYTES:
+        proposed_bytes = self._proposed_bytes + len(before.content) + len(after)
+        if proposed_bytes > _MAX_CHANGE_BYTES:
             limit = _MAX_CHANGE_BYTES // (1024 * 1024)
             raise SourceError(
                 f"Edit proposals exceed {limit} MiB at {file.as_posix()!r}. "
                 "Select a smaller directory."
             )
-        self._retained_bytes = retained_bytes
-        self.changes.append(SourceChange(file, before, after))
+        self._proposed_bytes = proposed_bytes
+        return SourceChange(file, before, after)
 
 
 def _diff_path(prefix: bytes, file: Path) -> bytes:

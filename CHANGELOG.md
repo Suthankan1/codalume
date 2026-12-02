@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reduce snapshot memory retained by external formatting checks.
 - Add opt-in Go parameter-count readability with a local helper.
 - Extend isolated Biome lint to TypeScript and TSX.
 - Add opt-in isolated JavaScript lint with Biome 2.6.9.

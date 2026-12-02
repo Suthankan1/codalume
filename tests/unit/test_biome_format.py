@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from codalume import external_formatter
+from codalume import diagnostics, external_formatter
 from codalume.cli import app
 from codalume.discovery import executable
 from codalume.source_edit import supports_write
@@ -310,3 +310,29 @@ def test_typescript_check_failure_has_no_partial_json(tmp_path: Path) -> None:
     assert "biome failed on 'z.tsx'" in result.stderr
     assert earlier.read_bytes() == b"const count:number=2\n"
     assert later.read_bytes() == b"const view=<;\n"
+
+
+@requires_biome
+def test_isolated_format_check_releases_scratch_on_report_limit(tmp_path, monkeypatch):
+    files = [tmp_path / name for name in ("a.js", "z.js")]
+    for file in files:
+        file.write_bytes(b"const value=1\n")
+    original = external_formatter.run_tool
+    calls = []
+
+    def record_run(command, *, cwd, env, content):
+        calls.append(cwd)
+        return original(command, cwd=cwd, env=env, content=content)
+
+    monkeypatch.setattr(external_formatter, "run_tool", record_run)
+    monkeypatch.setattr(diagnostics, "_MAX_DIAGNOSTICS", 0)
+    result = runner.invoke(
+        app, ["check", str(tmp_path), "--language=javascript", "--isolated", "--format=json"]
+    )
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "report exceeds the collection limit" in result.stderr
+    [workspace] = calls
+    assert not workspace.exists()
+    assert all(file.read_bytes() == b"const value=1\n" for file in files)
