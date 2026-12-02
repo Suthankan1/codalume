@@ -6,6 +6,7 @@ import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
+from codalume.coordinates import decode_snapshot, utf16_diagnostics
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import Language, SourceTree, executable
 from codalume.readability import ReadabilityError
@@ -126,6 +127,7 @@ def analyze_go(
     *,
     max_function_lines: int | None = None,
     max_nesting: int | None = None,
+    utf16: bool = False,
 ) -> list[Diagnostic]:
     """Report declaration metrics using source snapshots and a trusted local helper."""
     files = sources.files_for(Language.go)
@@ -165,7 +167,7 @@ def analyze_go(
                     f"Go helper failed on {file.as_posix()!r} (exit {result.returncode}).{upgrade}"
                 )
             physical_lines = content.count(b"\n") + 1 if expected_version >= 2 else 0
-            yield from _normalize(
+            diagnostics = _normalize(
                 file,
                 result.stdout,
                 max_parameters,
@@ -174,5 +176,11 @@ def analyze_go(
                 expected_version,
                 physical_lines,
             )
+            if utf16:
+                yield from utf16_diagnostics(
+                    diagnostics, decode_snapshot(content, file), byte_columns=True, include_bom=True
+                )
+            else:
+                yield from diagnostics
 
     return sorted_diagnostics(findings())

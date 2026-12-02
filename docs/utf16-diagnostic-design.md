@@ -1,14 +1,14 @@
-# Opt-in UTF-16 diagnostic report design
+# Opt-in UTF-16 diagnostic reports
 
 The existing [diagnostic contract](diagnostic-coordinates.md) preserves each
 tool's column units. Editors that use UTF-16 need a consistent coordinate
-system. The proposed `--format json-v2` would explicitly select a report
-with UTF-16 columns. Continue to use JSON v1 for `--format json` and the
-existing columns for text and GitHub annotations.
+system. Use `--format json-v2` with `check`, `readability`, or `audit` to
+select a report with UTF-16 columns. JSON v1 remains available through
+`--format json`. Text and GitHub annotations retain their existing columns.
 
 ## Output contract
 
-The [proposed fixture](examples/diagnostics-v2-proposed.json) keeps the
+The [v2 example](examples/diagnostics-v2.json) keeps the
 diagnostic fields and adds top-level `schema_version: 2` and
 `column_encoding: "utf-16"`. Lines and columns are one-based. Start
 positions are inclusive and end positions are exclusive. A column at
@@ -31,16 +31,16 @@ code-point columns in the tested fixtures. Go helper positions count UTF-8
 bytes. Python AST warning columns count UTF-8 bytes in the interpreter's
 decoded source. For the tested CPython 3.11 through 3.15 versions, a
 `SyntaxError` at `stray` after `print("é🚀") ` had code-point columns
-13–18. The equivalent UTF-16 range is 14–19. Keep syntax errors separate
-from AST offsets and verify other parser cases before implementing.
+13–18. The equivalent UTF-16 range is 14–19. Python parser conversion
+requires the exception's text to match the original line and both
+endpoints to fall within that line.
 
 For Python source, resolve the BOM or encoding cookie with
 `tokenize.detect_encoding` when recovering decoded text. AST byte
 coordinates then refer to the UTF-8 representation of that text.
-Verify native Python adapter decoding separately. For Go and Biome,
-verify UTF-8, BOM, and line-ending handling against the pinned tools.
-Decode strictly for conversion, preserve physical line numbering, and
-exclude line terminators from column calculations. [Python tokenizer
+Ruff, Biome, and Go use UTF-8 snapshot text. Conversion decodes strictly,
+preserves physical line numbering, and excludes line terminators from
+column calculations. [Python tokenizer
 encoding detection](https://docs.python.org/3/library/tokenize.html#tokenize.detect_encoding)
 
 Allow an empty final line where the producer reports EOF. Reject out-of-
@@ -51,12 +51,10 @@ starts can preserve that one-character range.
 
 ## Resource limits and compatibility
 
-Conversion should inspect only the diagnostic lines and reuse decoded
-prefixes when multiple findings share a line. Keep maps or temporary
-decoded text attached to one bounded snapshot. Ruff's concurrent path
-can normalize within its existing worker window so it does not accumulate
-a repository-wide source cache. Keep the existing source-byte and
-diagnostic budgets, and decline to reopen a file to recover coordinates.
+Conversion inspects only the diagnostic lines and shares the prefix
+calculation when multiple findings use a line. Decoded text stays attached
+to a bounded snapshot. Ruff uses its existing worker window. Source-byte
+and diagnostic budgets apply, and conversion uses the original snapshot.
 
 ## Measured source and parser boundaries
 
@@ -64,7 +62,7 @@ The boundary tests replay these observations with the pinned Ruff 0.17.6,
 Biome 2.6.9, and Go 1.26.0 helper. The BOM fixtures start at the same
 physical line and use CRLF line endings.
 
-| Producer | Current v1 range | Proposed treatment |
+| Producer | Current v1 range | v2 behavior |
 | --- | --- | --- |
 | Ruff F821 with a BOM | `missing` at columns 7–14. Ruff has already excluded the BOM. | Use decoded text after the leading BOM. The ASCII fixture remains at 7–14. |
 | Python AST with a BOM | `def` starts at column 1. | Convert AST UTF-8 offsets after Python's BOM and encoding detection, preserving the 1–2 range here. |
@@ -75,5 +73,6 @@ physical line and use CRLF line endings.
 | Go EOF after a final newline | A parse report gives line 2, columns 14–15 for a visible line of length 12. | A helper report would need the exact byte offset or an explicit EOF marker to map this case. Reject an unverifiable range in v2. |
 
 Run `uv run --locked pytest -q tests/unit/test_diagnostic_position_boundaries.py`
-to reproduce the current behavior. The proposed fixture describes a design
-and the current CLI keeps its existing output modes.
+to reproduce the v1 boundary behavior. Run
+`uv run --locked pytest -q tests/unit/test_utf16_reports.py` to verify v2
+conversion and error handling.

@@ -42,10 +42,6 @@ different operation, since tabs can fill multiple visual cells. The
 Unicode comparison verifies CLI output and computes the UTF-16 equivalents.
 [VS Code position API](https://code.visualstudio.com/api/references/vscode-api#Position)
 
-Keep these coordinates in v1. A future reporting contract should explicitly
-name its coordinate units and convert with the same source snapshot before
-emitting any editor-normalized offsets. Preserve the existing v1 fields
-and values for current consumers.
-
-See the [opt-in UTF-16 design](utf16-diagnostic-design.md) for a proposed v2
-contract and an example of conversion against the analyzed snapshots.
+Use `--format json-v2` to opt in to UTF-16 columns. The
+[UTF-16 contract](utf16-diagnostic-design.md) describes conversion against the
+analyzed snapshots and compatibility with the existing v1 report.

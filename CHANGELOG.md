@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add opt-in UTF-16 diagnostic columns through `--format json-v2`.
 - Add a read-only `codalume audit` command for explicit mixed-language checks.
 - Add a versioned JSON tool inventory with `codalume doctor --format json`.
 - Add `codalume doctor` to report local tool availability and guarded write support.

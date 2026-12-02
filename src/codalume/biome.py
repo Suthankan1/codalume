@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from codalume.coordinates import decode_snapshot, utf16_diagnostics
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import Language, SourceTree, executable
 from codalume.source_io import MAX_SOURCE_BYTES, read_source
@@ -106,7 +107,11 @@ def _diagnostics(
 
 
 def lint_biome(
-    sources: SourceTree, language: Language, *, max_complexity: int | None = None
+    sources: SourceTree,
+    language: Language,
+    *,
+    max_complexity: int | None = None,
+    utf16: bool = False,
 ) -> list[Diagnostic]:
     """Lint bounded snapshots with defaults or only the opt-in complexity rule."""
     files = sources.files_for(language)
@@ -139,10 +144,22 @@ def lint_biome(
             def findings() -> Iterator[Diagnostic]:
                 for file in files:
                     staged = cwd / f"snapshot{file.suffix}"
-                    staged.write_bytes(read_source(sources.root, file))
+                    content = read_source(sources.root, file)
+                    staged.write_bytes(content)
+                    if not utf16:
+                        del content
                     result = _run([*command, staged.name], cwd, env, file)
                     staged.unlink()
-                    yield from _diagnostics(result, file, staged)
+                    diagnostics = _diagnostics(result, file, staged)
+                    if utf16:
+                        yield from utf16_diagnostics(
+                            diagnostics,
+                            decode_snapshot(content, file),
+                            include_bom=True,
+                            universal_newlines=True,
+                        )
+                    else:
+                        yield from diagnostics
 
             return sorted_diagnostics(findings())
     except OSError as exc:

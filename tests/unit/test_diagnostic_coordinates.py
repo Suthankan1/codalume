@@ -77,7 +77,7 @@ def test_python_ast_and_indent_use_byte_offsets(tmp_path: Path) -> None:
     assert (inner["line"], inner["column"], inner["end_column"]) == (3, 2, 3)
 
 
-def test_proposed_utf16_fixture_matches_the_source_markers() -> None:
+def test_utf16_fixture_matches_the_source_markers() -> None:
     broken = 'print("é🚀") stray\n'
     with pytest.raises(SyntaxError) as caught:
         ast.parse(broken)
@@ -89,9 +89,7 @@ def test_proposed_utf16_fixture_matches_the_source_markers() -> None:
         "source.js": (_JAVASCRIPT, "=="),
         "source.py": (_PYTHON, "missing"),
     }
-    file = (
-        Path(__file__).resolve().parents[2] / "docs" / "examples" / "diagnostics-v2-proposed.json"
-    )
+    file = Path(__file__).resolve().parents[2] / "docs" / "examples" / "diagnostics-v2.json"
     fixture = json.loads(file.read_text(encoding="utf-8"))
     assert (fixture["schema_version"], fixture["column_encoding"]) == (2, "utf-16")
     assert [item["path"] for item in fixture["diagnostics"]] == sorted(examples)
