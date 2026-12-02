@@ -2,7 +2,13 @@
 
 Thank you for your interest in contributing to Codalume!
 
-Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the CLI discovers files in the supported languages, runs Python lint and readability checks, and previews or explicitly writes formatting and safe Python lint fixes.
+Codalume is an open-source, local-first project for code readability and
+consistency. The alpha CLI discovers and checks formatting in supported
+languages, runs Python lint and readability, and offers isolated Biome lint
+for JavaScript and TypeScript. Go parameter counts require the optional
+helper. The CLI previews formatting and safe Python fixes and can apply
+them through explicit write mode. The [language support table](README.md#language-support)
+shows the available checks for each language.
 
 This guide explains how to propose changes and collaborate while the project is still taking shape.
 

@@ -37,17 +37,13 @@ Existing formatters and linters solve important parts of this problem. Codalume'
 - **Local-first privacy:** Analyze code locally by default, with no source upload or telemetry by default.
 - **AI-optional:** Support AI-assisted suggestions in the future without requiring an LLM for core functionality.
 
-## Planned capabilities
+## Current capabilities
 
-The product is planned to grow into a command-line tool with these capabilities:
-
-1. Discover a repository, its source files, and relevant configuration.
-2. Detect supported programming languages.
-3. Run configured language-specific formatters and linters through adapters.
-4. Normalize findings into a consistent diagnostic format.
-5. Report readability concerns with locations, severity, and explanations.
-6. Preview proposed changes before applying them.
-7. Produce both human-readable terminal output and machine-readable JSON.
+- Discover supported source files in Git working trees and ordinary directories.
+- Check formatting, preview diffs, and explicitly write formatting changes with the local formatter for each supported language.
+- Report Python lint and offer safe Ruff fixes. Run built-in Biome lint for JavaScript and TypeScript in isolated mode.
+- Explain Python function span, nesting, and optional parameter counts. Measure Go parameter counts with the optional local helper.
+- Report check and readability findings as text, versioned JSON, or GitHub Actions annotations.
 
 Semantic refactoring is deliberately separate from formatting and safe lint fixes. Any future AI-generated refactoring suggestions will be optional, opt-in, and subject to developer review. Codalume will not silently apply semantic changes.
 
@@ -65,7 +61,8 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 
 The versions above are verified for this candidate. Git is required when
 scanning a Git working tree. GitHub runs core checks with Python 3.11 on
-Linux, macOS, and Windows, and runs the full native formatter suite on Linux.
+Linux, macOS, and Windows, plus a Linux compatibility job on Python 3.15.
+Linux CI exercises the full formatter suite and the optional Go helper.
 The seven formatters were also exercised locally on Apple Silicon macOS.
 Preview modes run wherever the corresponding tested tool is available.
 `--write` is supported on Linux and macOS.
@@ -83,7 +80,7 @@ Preview modes run wherever the corresponding tested tool is available.
 
 ## Development direction
 
-The current engineering direction is a Python modular monolith with a CLI-first interface. Planned components include:
+Codalume is a Python modular monolith with a CLI-first interface. Its modules cover the following responsibilities.
 
 - CLI and command handling
 - Repository and configuration discovery
@@ -94,7 +91,7 @@ The current engineering direction is a Python modular monolith with a CLI-first 
 - Diff and safe-fix handling
 - Terminal and JSON reporting
 
-This architecture is a starting direction, not a promise that every planned component already exists. The design will evolve through small, tested increments.
+The design evolves through small, tested increments.
 
 ## AI coding agent guidance
 
@@ -121,6 +118,9 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 - [x] Introduce explainable Python readability checks.
 - [x] Add Go, Java, JavaScript, TypeScript, Terraform, and C# formatting.
 - [x] Add GitHub Actions annotations and a VS Code task example.
+- [x] Add formatting diagnostics for each supported formatter.
+- [x] Add isolated Biome lint for JavaScript and TypeScript.
+- [x] Add optional Go parameter-count readability.
 - [ ] Explore optional, review-first AI suggestions.
 
 Roadmap items may change as the project is implemented and evaluated.
@@ -394,7 +394,8 @@ Readability uses the same JSON schema and exit statuses as `check`.
 ### Review Go parameter counts
 
 Build the optional Go helper from the Codalume checkout with a local Go
-toolchain. Put the resulting directory on `PATH`.
+toolchain. The helper build was verified with Go 1.26.0. Put the resulting
+directory on `PATH`.
 
 ```sh
 go_helper_dir="$(mktemp -d)"
