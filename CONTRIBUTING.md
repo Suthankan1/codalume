@@ -92,6 +92,7 @@ Contributions should support the project's intended direction:
 - Keep read-only analysis separate from operations that modify files.
 - Make proposed changes inspectable and require explicit intent before writing.
 - Keep deterministic formatting and safe lint fixes separate from semantic refactoring.
+- Keep source and readability settings reads within their documented size limit.
 - Keep AI integrations optional; never make an LLM a requirement for core functionality.
 - Avoid unnecessary network access, telemetry, and source-code uploads.
 

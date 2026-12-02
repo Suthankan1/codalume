@@ -9,6 +9,8 @@ from pathlib import Path
 
 from codalume.discovery import is_link
 
+MAX_SOURCE_BYTES = 8 * 1024 * 1024
+
 
 class SourceError(Exception):
     """A source file could not be read safely."""
@@ -63,8 +65,12 @@ def _read(fd: int, expected: os.stat_result | None = None) -> SourceSnapshot:
             raise SourceError("Expected a regular source file.")
         if expected is not None and fingerprint(expected) != fingerprint(before):
             raise SourceError("Source changed before it could be read.")
-        content = stream.read()
-        if fingerprint(before) != fingerprint(os.fstat(stream.fileno())):
+        if before.st_size > MAX_SOURCE_BYTES:
+            raise SourceError(f"File exceeds the {MAX_SOURCE_BYTES // (1024 * 1024)} MiB limit.")
+        content = stream.read(before.st_size + 1)
+        if len(content) != before.st_size or fingerprint(before) != fingerprint(
+            os.fstat(stream.fileno())
+        ):
             raise SourceError("Source changed while it was being read.")
     return SourceSnapshot(content, before)
 
