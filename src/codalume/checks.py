@@ -14,13 +14,18 @@ _FORMAT_LANGUAGE_NAMES = {
 
 
 def run_check(
-    sources: SourceTree, language: Language, *, isolated: bool, lint_rules: bool
+    sources: SourceTree,
+    language: Language,
+    *,
+    isolated: bool,
+    lint_rules: bool,
+    utf16: bool = False,
 ) -> tuple[list[Diagnostic], str]:
     """Return findings and the empty-report message for a validated check."""
     if lint_rules:
-        return lint_biome(sources, language), "No Biome lint findings."
+        return lint_biome(sources, language, utf16=utf16), "No Biome lint findings."
     if language == Language.python:
-        return lint(sources, isolated=isolated), "No lint findings."
+        return lint(sources, isolated=isolated, utf16=utf16), "No lint findings."
 
     name = _FORMAT_LANGUAGE_NAMES.get(language, language.value.capitalize())
     return (

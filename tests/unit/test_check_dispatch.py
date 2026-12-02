@@ -46,7 +46,11 @@ def test_dispatch_routes_validated_check_to_one_adapter(
         message,
     )
     args = (scope,) if adapter == "lint" else (scope, language)
-    kwargs = {} if adapter == "lint_biome" else {"isolated": isolated}
+    kwargs = {"utf16": False}
+    if adapter != "lint_biome":
+        kwargs["isolated"] = isolated
+    if adapter == "check_external_format":
+        kwargs.pop("utf16")
     adapters.pop(adapter).assert_called_once_with(*args, **kwargs)
     for implementation in adapters.values():
         implementation.assert_not_called()

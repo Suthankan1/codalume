@@ -46,7 +46,7 @@ Existing formatters and linters solve important parts of this problem. Codalume'
 - Report Python lint and offer safe Ruff fixes. Run built-in Biome lint for JavaScript and TypeScript in isolated mode.
 - Explain Python and Go function span, nesting, and parameter counts. Go uses the optional local helper.
 - Report opt-in JavaScript and TypeScript cognitive complexity with isolated Biome.
-- Report check and readability findings as text, versioned JSON, or GitHub Actions annotations.
+- Report findings as text, versioned JSON, or GitHub Actions annotations. Use `--format json-v2` for UTF-16 columns.
 
 Semantic refactoring is deliberately separate from formatting and safe lint fixes. Any future AI-generated refactoring suggestions will be optional, opt-in, and subject to developer review. Codalume will not silently apply semantic changes.
 

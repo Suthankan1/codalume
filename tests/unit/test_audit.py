@@ -47,9 +47,9 @@ def test_mixed_audit_uses_one_scope_and_sorts_final_report(
 
     assert report == ([] if clean else sorted(unordered, key=lambda finding: finding.path))
     assert dispatch.call_args_list == [
-        ((sources, Language.python), {"isolated": True, "lint_rules": False}),
-        ((sources, Language.go), {"isolated": False, "lint_rules": False}),
-        ((sources, Language.javascript), {"isolated": True, "lint_rules": True}),
+        ((sources, Language.python), {"isolated": True, "lint_rules": False, "utf16": False}),
+        ((sources, Language.go), {"isolated": False, "lint_rules": False, "utf16": False}),
+        ((sources, Language.javascript), {"isolated": True, "lint_rules": True, "utf16": False}),
     ]
     assert {path: path.read_bytes() for path in mixed_files} == mixed_files
 

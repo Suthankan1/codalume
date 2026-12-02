@@ -11,6 +11,7 @@ from codalume.audit import audit_checks
 from codalume.biome import BiomeError, lint_biome
 from codalume.capabilities import CAPABILITIES, tool_availability
 from codalume.checks import run_check
+from codalume.coordinates import CoordinateError
 from codalume.diagnostics import Diagnostic, DiagnosticLimitError, github_annotation
 from codalume.discovery import (
     GIT_EXECUTABLE,
@@ -144,6 +145,7 @@ def scan(
 class ReportFormat(StrEnum):
     text = "text"
     json = "json"
+    json_v2 = "json-v2"
     github = "github"
 
 
@@ -201,9 +203,20 @@ def check(
             )
         sources = _sources(path)
         findings, empty_message = run_check(
-            sources, selected_language, isolated=isolated, lint_rules=lint_rules
+            sources,
+            selected_language,
+            isolated=isolated,
+            lint_rules=lint_rules,
+            utf16=output == ReportFormat.json_v2,
         )
-    except (BiomeError, DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
+    except (
+        BiomeError,
+        CoordinateError,
+        DiagnosticLimitError,
+        ExternalFormatError,
+        RuffError,
+        SourceError,
+    ) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
@@ -217,8 +230,12 @@ def _report(
     *,
     empty_message: str = "No findings.",
 ) -> None:
-    if output == ReportFormat.json:
-        typer.echo(json.dumps({"schema_version": 1, "diagnostics": [asdict(d) for d in findings]}))
+    if output in {ReportFormat.json, ReportFormat.json_v2}:
+        report: dict[str, object] = {"schema_version": 1}
+        if output == ReportFormat.json_v2:
+            report.update(schema_version=2, column_encoding="utf-16")
+        report["diagnostics"] = [asdict(d) for d in findings]
+        typer.echo(json.dumps(report))
     elif output == ReportFormat.github:
         prefix = sources.root.relative_to(sources.repository) if sources.repository else Path()
         for finding in findings:
@@ -263,10 +280,11 @@ def audit(
         else:
             plan = parse_cli_plan(checks or [])
             sources = _sources(path)
-        findings = audit_checks(sources, plan)
+        findings = audit_checks(sources, plan, utf16=output == ReportFormat.json_v2)
     except (
         PolicyError,
         BiomeError,
+        CoordinateError,
         DiagnosticLimitError,
         ExternalFormatError,
         RuffError,
@@ -392,6 +410,7 @@ def readability(
 ) -> None:
     """Report readability findings for Python, Go, JavaScript, or TypeScript."""
     selected_language = Language(language)
+    utf16 = output == ReportFormat.json_v2
     try:
         if max_complexity is not None and selected_language not in BIOME_LANGUAGES:
             raise ReadabilityError("--max-complexity requires --language javascript or typescript.")
@@ -407,7 +426,9 @@ def readability(
                     "JavaScript and TypeScript readability support --max-complexity."
                 )
             sources = _sources(path)
-            findings = lint_biome(sources, selected_language, max_complexity=max_complexity)
+            findings = lint_biome(
+                sources, selected_language, max_complexity=max_complexity, utf16=utf16
+            )
         elif language == ReadabilityLanguage.go:
             if max_parameters is None and max_function_lines is None and max_nesting is None:
                 raise ReadabilityError(
@@ -420,6 +441,7 @@ def readability(
                 max_parameters,
                 max_function_lines=max_function_lines,
                 max_nesting=max_nesting,
+                utf16=utf16,
             )
         else:
             sources = _sources(path)
@@ -429,8 +451,14 @@ def readability(
                 max_nesting=max_nesting,
                 max_parameters=max_parameters,
             )
-            findings = analyze(sources, limits)
-    except (BiomeError, DiagnosticLimitError, ReadabilityError, SourceError) as exc:
+            findings = analyze(sources, limits, utf16=utf16)
+    except (
+        BiomeError,
+        CoordinateError,
+        DiagnosticLimitError,
+        ReadabilityError,
+        SourceError,
+    ) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
     _report(findings, output, sources)

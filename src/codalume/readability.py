@@ -1,11 +1,19 @@
 """Report explainable Python function-size and control-flow depth findings."""
 
 import ast
+import tokenize
 import tomllib
 from collections.abc import Iterator
 from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
 
+from codalume.coordinates import (
+    CoordinateError,
+    decode_snapshot,
+    python_source_line,
+    utf16_diagnostics,
+)
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import SourceTree
 from codalume.source_io import SourceError, read_source
@@ -133,7 +141,17 @@ def _parameter_count(args: ast.arguments) -> int:
     )
 
 
-def _analyze(file: Path, content: bytes, limits: Limits) -> Iterator[Diagnostic]:
+def _python_text(file: Path, content: bytes) -> str:
+    try:
+        encoding, _ = tokenize.detect_encoding(BytesIO(content).readline)
+    except SyntaxError as exc:
+        raise CoordinateError(
+            f"Could not decode diagnostic coordinates for {file.as_posix()!r}."
+        ) from exc
+    return decode_snapshot(content, file, encoding=encoding)
+
+
+def _analyze(file: Path, content: bytes, limits: Limits, *, utf16: bool) -> Iterator[Diagnostic]:
     try:
         tree = ast.parse(content, filename=file.as_posix())
     except SyntaxError as exc:
@@ -142,7 +160,7 @@ def _analyze(file: Path, content: bytes, limits: Limits) -> Iterator[Diagnostic]
         end_column = max(1, exc.end_offset or column)
         if end_line == line:
             end_column = max(column, end_column)
-        yield Diagnostic(
+        diagnostic = Diagnostic(
             file.as_posix(),
             line,
             column,
@@ -152,10 +170,38 @@ def _analyze(file: Path, content: bytes, limits: Limits) -> Iterator[Diagnostic]
             f"Could not parse Python: {exc.msg}",
             "error",
         )
+        if utf16:
+            text = _python_text(file, content)
+            original = python_source_line(text, line)
+            if (
+                not exc.text
+                or exc.text.rstrip("\r\n") != original
+                or not exc.offset
+                or exc.offset < 1
+                or not exc.end_offset
+                or exc.end_offset < 1
+                or line != end_line
+            ):
+                raise CoordinateError(
+                    f"Could not normalize Python parser coordinates for {file.as_posix()!r}."
+                ) from exc
+            yield from utf16_diagnostics((diagnostic,), text, universal_newlines=True)
+        else:
+            yield diagnostic
         return
     except (RecursionError, ValueError) as exc:
         raise ReadabilityError(f"Could not parse {file.as_posix()!r}: {exc}") from exc
 
+    findings = _function_findings(file, tree, limits)
+    if utf16:
+        yield from utf16_diagnostics(
+            findings, _python_text(file, content), byte_columns=True, universal_newlines=True
+        )
+    else:
+        yield from findings
+
+
+def _function_findings(file: Path, tree: ast.AST, limits: Limits) -> Iterator[Diagnostic]:
     for node in ast.walk(tree):
         if not isinstance(node, FUNCTIONS):
             continue
@@ -191,9 +237,9 @@ def _analyze(file: Path, content: bytes, limits: Limits) -> Iterator[Diagnostic]
                 )
 
 
-def analyze(sources: SourceTree, limits: Limits) -> list[Diagnostic]:
+def analyze(sources: SourceTree, limits: Limits, *, utf16: bool = False) -> list[Diagnostic]:
     return sorted_diagnostics(
         finding
         for file in sources.python_files
-        for finding in _analyze(file, read_source(sources.root, file), limits)
+        for finding in _analyze(file, read_source(sources.root, file), limits, utf16=utf16)
     )
