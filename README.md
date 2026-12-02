@@ -58,7 +58,8 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
 | Go | gofmt from the Go toolchain | Go formatting diagnostics |
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
-| JavaScript / TypeScript | Biome 2.6.9 | JavaScript and TypeScript formatting diagnostics |
+| JavaScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
+| TypeScript | Biome 2.6.9 | Formatting diagnostics |
 | C# | CSharpier 1.4.2 | C# formatting diagnostics |
 | Terraform | Terraform 1.16.3 | Terraform formatting diagnostics |
 
@@ -299,6 +300,24 @@ from a temporary directory under a minimal configuration and supplies only
 the source bytes and the language extension. Project settings and
 Biome exclusions are skipped. Codalume's own discovery and Git exclusions
 still apply.
+
+### Lint JavaScript with Biome
+
+```bash
+codalume check [PATH] --language javascript --lint --isolated --format json
+```
+
+This mode uses the built-in rules from Biome 2.6.9. Codalume lints a
+bounded snapshot in a private temporary directory outside the project.
+Diagnostics retain the original file path. The command accepts text,
+JSON, and GitHub output and reports findings with status 1, including
+warnings. Parser findings use `BIOME000`. Lint findings keep their Biome
+rule names, such as `lint/style/useConst`.
+
+Use `--isolated` with `--lint` to select the built-in rules. Normal
+Codalume discovery and Git exclusions apply. See the
+[Biome lint study](docs/biome-lint-feasibility.md) for the reporting
+constraints tested with this version.
 
 ### Format Terraform configuration
 

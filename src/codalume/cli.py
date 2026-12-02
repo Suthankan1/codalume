@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
+from codalume.biome import BiomeError, lint_biome
 from codalume.diagnostics import Diagnostic, DiagnosticLimitError, github_annotation
 from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
 from codalume.external_formatter import (
@@ -110,11 +111,19 @@ def check(
     language: Annotated[
         CheckLanguage, typer.Option(help="Language to check.")
     ] = CheckLanguage.python,
+    lint_rules: Annotated[
+        bool, typer.Option("--lint", help="Run built-in Biome lint rules for JavaScript.")
+    ] = False,
 ) -> None:
-    """Report Python lint findings or formatting findings for the selected language."""
+    """Report lint or formatting findings for the selected language."""
     sources = _sources(path)
     try:
-        if language == CheckLanguage.python:
+        if lint_rules:
+            if language != CheckLanguage.javascript or not isolated:
+                raise BiomeError("Use --language javascript --isolated with --lint.")
+            findings = lint_biome(sources, Language.javascript)
+            empty_message = "No Biome lint findings."
+        elif language == CheckLanguage.python:
             findings = lint(sources, isolated=isolated)
             empty_message = "No lint findings."
         else:
@@ -126,7 +135,7 @@ def check(
             )
             name = _FORMAT_LANGUAGE_NAMES.get(language, language.value.capitalize())
             empty_message = f"No {name} formatting findings."
-    except (DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
+    except (BiomeError, DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 

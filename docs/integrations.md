@@ -17,6 +17,8 @@ a runner with `gofmt` on `PATH`. Use `check --language java --format github`
 with `google-java-format` on `PATH` for Java formatting findings.
 Use `check --language javascript --format github` or
 `check --language typescript --format github` with `biome` on `PATH`.
+For JavaScript lint, use
+`check --language javascript --lint --isolated --format github` with Biome 2.6.9.
 Use `check --language terraform --format github` with `terraform` on `PATH`
 or `check --language csharp --format github` with `csharpier` on `PATH`.
 
