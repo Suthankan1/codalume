@@ -8,6 +8,7 @@ import typer
 
 from codalume import __version__
 from codalume.biome import BiomeError, lint_biome
+from codalume.capabilities import CAPABILITIES, tool_availability
 from codalume.diagnostics import Diagnostic, DiagnosticLimitError, github_annotation
 from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
 from codalume.external_formatter import (
@@ -61,6 +62,33 @@ def _sources(path: Path) -> SourceTree:
     except DiscoveryError as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
+
+
+@app.command()
+def doctor() -> None:
+    """Report local tool availability and guarded write support."""
+    try:
+        availability = tool_availability()
+    except OSError as exc:
+        typer.echo("codalume: Could not inspect PATH for native tools.", err=True)
+        raise typer.Exit(2) from exc
+
+    write_status = "supported" if supports_write() else "unavailable on this platform"
+    typer.echo(f"Guarded writes (--write): {write_status}")
+    typer.echo("Native tools on PATH (versions and compatibility are unverified):")
+    optional_helpers = {
+        row.executable for row in CAPABILITIES if row.optional_helper and row.executable is not None
+    }
+    for name, available in availability.items():
+        state = "found" if available else "missing"
+        helper = " (optional Go readability helper)" if name in optional_helpers else ""
+        typer.echo(f"  {name}: {state}{helper}")
+
+    if not all(availability.values()):
+        typer.echo("Install the tools you need and add them to PATH. See the language setup guide:")
+        typer.echo("  https://github.com/Suthankan1/codalume#language-support")
+    if any(not availability[name] for name in optional_helpers):
+        typer.echo("  https://github.com/Suthankan1/codalume#review-go-parameter-counts")
 
 
 @app.command()
