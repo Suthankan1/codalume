@@ -88,15 +88,50 @@ def test_nearest_project_settings_and_cli_override(tmp_path: Path) -> None:
     assert runner.invoke(app, args).exit_code == 0
 
 
-@pytest.mark.parametrize("value", ["true", "-1", '"2"'])
-def test_invalid_settings_fail_without_json_stdout(tmp_path: Path, value: str) -> None:
+def test_parameter_count_is_opt_in_and_counts_each_declared_kind(tmp_path: Path) -> None:
+    source = tmp_path / "example.py"
+    source.write_text(
+        "async def example(first, /, second, *rest, keyword, **options):\n    pass\n",
+        encoding="utf-8",
+    )
+    args = ["readability", str(tmp_path), "--format=json"]
+
+    default = runner.invoke(app, args)
+    assert default.exit_code == 0
+    assert json.loads(default.stdout)["diagnostics"] == []
+
+    configured = runner.invoke(app, [*args, "--max-parameters=4"])
+    assert configured.exit_code == 1
+    finding = json.loads(configured.stdout)["diagnostics"][0]
+    assert (finding["code"], finding["path"], finding["line"]) == ("PY003", "example.py", 1)
+    assert "declares 5 parameters (limit 4)" in finding["message"]
+
+
+def test_parameter_count_uses_project_threshold_and_cli_override(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
-        f"[tool.codalume.readability]\nmax-nesting = {value}\n", encoding="utf-8"
+        "[tool.codalume.readability]\nmax-parameters = 0\n", encoding="utf-8"
+    )
+    (tmp_path / "example.py").write_text("def example(value):\n    pass\n", encoding="utf-8")
+    args = ["readability", str(tmp_path), "--format=json"]
+
+    configured = runner.invoke(app, args)
+    assert configured.exit_code == 1
+    assert json.loads(configured.stdout)["diagnostics"][0]["code"] == "PY003"
+    assert runner.invoke(app, [*args, "--max-parameters=1"]).exit_code == 0
+
+
+@pytest.mark.parametrize("value", ["true", "-1", '"2"'])
+@pytest.mark.parametrize("setting", ["max-nesting", "max-parameters"])
+def test_invalid_settings_fail_without_json_stdout(
+    tmp_path: Path, setting: str, value: str
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        f"[tool.codalume.readability]\n{setting} = {value}\n", encoding="utf-8"
     )
     result = runner.invoke(app, ["readability", str(tmp_path), "--format=json"])
     assert result.exit_code == 2
     assert result.stdout == ""
-    assert "max-nesting must be a nonnegative integer" in result.stderr
+    assert f"{setting} must be a nonnegative integer" in result.stderr
 
 
 def test_parse_errors_are_normalized_even_with_valid_files(tmp_path: Path) -> None:

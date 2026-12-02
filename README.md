@@ -315,6 +315,7 @@ sources and compares syntax trees before returning formatting changes.
 ```bash
 codalume readability [PATH]
 codalume readability [PATH] --max-function-lines 40 --max-nesting 2 --format json
+codalume readability [PATH] --max-parameters 6 --format json
 ```
 
 Readability uses the local Python interpreter's parser and needs no Ruff
@@ -325,6 +326,7 @@ potentially hard-to-read functions without modifying source.
 | --- | --- |
 | `PY001` | A function spans more than 50 lines by default. The span starts at its definition and ends at its final statement, including intervening comments and blank lines. |
 | `PY002` | Control flow nests more than three levels deep by default. Conditionals, loops, context managers, exception handling, and pattern matching count. An `elif` chain stays at one level. Nested functions are measured independently. |
+| `PY003` | A function declares more parameters than the configured limit. Set `max-parameters` or `--max-parameters` to enable it. Each declared positional argument, keyword-only argument, `*args`, and `**kwargs` counts once, including an explicit method receiver. |
 | `PY000` | The running Python interpreter could not parse the file. Use a Python version that supports the syntax being analyzed. |
 
 Set project defaults in `pyproject.toml`.
@@ -333,6 +335,7 @@ Set project defaults in `pyproject.toml`.
 [tool.codalume.readability]
 max-function-lines = 40
 max-nesting = 2
+max-parameters = 6
 ```
 
 For a Git working tree, Codalume takes the nearest such settings table
