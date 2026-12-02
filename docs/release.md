@@ -1,7 +1,8 @@
 # Local alpha verification
 
-Build the candidate from a clean checkout of the commit to be tested. Record
-the full commit SHA alongside the generated archive checksums.
+Build from a clean checkout of the candidate commit. The alpha suffix
+identifies the local candidate. In the verification record, include the
+full commit SHA, the Actions run for that SHA, and both archive checksums.
 
 ```bash
 git rev-parse HEAD
@@ -13,13 +14,17 @@ uv run --locked pytest
 uv build
 ```
 
-Install and run the wheel in an isolated tool environment. Use the fully
-qualified wheel path when checking a different project.
+Install the wheel and source distribution in isolated tool environments.
+Use absolute archive paths when checking another project.
 
 ```bash
-wheel="$PWD/dist/codalume_cli-0.1.0a1-py3-none-any.whl"
+wheel="$PWD/dist/codalume_cli-0.1.0a2-py3-none-any.whl"
+sdist="$PWD/dist/codalume_cli-0.1.0a2.tar.gz"
+shasum -a 256 "$wheel" "$sdist"
 uvx --no-config --from "$wheel" codalume --version
 uvx --no-config --from "$wheel" --with ruff==0.17.6 codalume check src --format json
+uvx --no-config --from "$sdist" codalume --version
+uvx --no-config --from "$sdist" --with ruff==0.17.6 codalume check src --format json
 ```
 
 In a disposable checkout, check that `scan` lists only expected files. Check
@@ -28,9 +33,8 @@ Preview formatting and safe fixes, compare the working tree with the original,
 then exercise an explicit write on Linux or macOS. Run the adapter checks
 with the local executables listed in the [support table](../README.md#language-support).
 
-Record the verified Python and tool versions, test totals, the exact GitHub CI
-run, and both archive checksums. See the [changelog](../CHANGELOG.md) for the
-candidate's scope.
+Record the verified Python and tool versions and the test totals. See the
+[changelog](../CHANGELOG.md) for the candidate's scope.
 
 ## Pinned public repository smoke checks
 

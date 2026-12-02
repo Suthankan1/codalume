@@ -14,7 +14,7 @@ run in your checkout. To check another project, pass its directory to `check`.
 
 ```bash
 uv build
-wheel="$PWD/dist/codalume_cli-0.1.0a1-py3-none-any.whl"
+wheel="$PWD/dist/codalume_cli-0.1.0a2-py3-none-any.whl"
 uvx --no-config --from "$wheel" codalume --version
 uvx --no-config --from "$wheel" --with ruff==0.17.6 codalume check src
 ```
