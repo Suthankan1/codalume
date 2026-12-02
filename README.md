@@ -168,6 +168,9 @@ and generated-directory filters. Git ignore rules apply in working trees.
 Discovery skips nested repositories, symlinks, and directories such as
 `.venv`, `node_modules`, `vendor`, `build`, `dist`, Maven's `target`, and Terraform's
 `.terraform`. Scans read local filesystem metadata and leave source files untouched.
+Discovery accepts up to 100,000 eligible sources per command. An ordinary
+directory scan also visits at most 1,000,000 directory entries. If a limit is
+exceeded, the command returns status 2. Select a smaller directory to continue.
 
 Commands that read source content reject individual files larger than 8 MiB
 with exit status 2. The same limit applies to `pyproject.toml` when Codalume

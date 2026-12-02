@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from codalume import discovery
 from codalume.cli import app
 from codalume.discovery import DiscoveryError, discover
 
@@ -112,6 +113,38 @@ def test_scan_defaults_to_current_directory_and_reports_language(tmp_path: Path,
     result = CliRunner().invoke(app, ["scan"])
     assert result.exit_code == 0
     assert result.stdout == "python\tstub.pyi\n"
+
+
+@pytest.mark.parametrize("repository", [False, True])
+def test_scan_exceeding_source_count_emits_no_partial_list(
+    tmp_path: Path, monkeypatch, repository: bool
+) -> None:
+    if repository:
+        git(tmp_path, "init")
+    for filename in ("a.py", "b.go", "c.ts"):
+        write(tmp_path, filename)
+    monkeypatch.setattr(discovery, "_MAX_SOURCE_FILES", 2)
+
+    result = CliRunner().invoke(app, ["scan", str(tmp_path)])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "Scan exceeds 2 source files. Select a smaller directory." in result.stderr
+
+
+def test_plain_scan_counts_entries_without_retaining_unsupported_files(
+    tmp_path: Path, monkeypatch
+) -> None:
+    write(tmp_path, "a.py")
+    write(tmp_path, "readme.md")
+    write(tmp_path, "notes.txt")
+    monkeypatch.setattr(discovery, "_MAX_WALK_ENTRIES", 2)
+
+    result = CliRunner().invoke(app, ["scan", str(tmp_path)])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "Scan exceeds 2 directory entries. Select a smaller directory." in result.stderr
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows paths cannot contain a newline")

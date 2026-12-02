@@ -4,11 +4,15 @@ import os
 import shutil
 import stat
 import subprocess
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
 from codalume.tool_process import ToolOutputError, run_tool
+
+_MAX_SOURCE_FILES = 100_000
+_MAX_WALK_ENTRIES = 1_000_000
 
 SKIP_DIRECTORIES = frozenset(
     {
@@ -111,6 +115,7 @@ def discover(path: Path) -> SourceTree:
         if is_link(info) or not stat.S_ISDIR(info.st_mode):
             raise DiscoveryError(f"Expected a directory, got {str(path)!r}.")
         root = path.resolve(strict=True)
+        candidates: Iterable[Path]
         marker = next((p for p in (root, *root.parents) if _git_marker(p)), None)
         if marker is None:
             candidates = _walk(root)
@@ -131,11 +136,7 @@ def discover(path: Path) -> SourceTree:
                 git, root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"
             )
             candidates = {Path(os.fsdecode(name)) for name in listing.split(b"\0") if name}
-        files = sorted(
-            (relative for relative in candidates if _is_source_file(root, relative)),
-            key=Path.as_posix,
-        )
-        return SourceTree(root, repository, tuple(files))
+        return SourceTree(root, repository, _select_files(root, candidates))
     except (OSError, ValueError) as exc:
         raise DiscoveryError(f"Could not scan {str(path)!r}: {exc}") from exc
 
@@ -167,23 +168,43 @@ def _git(git: str, root: Path, *arguments: str) -> bytes:
     return result.stdout
 
 
-def _walk(root: Path) -> set[Path]:
+def _walk(root: Path) -> Iterator[Path]:
     pending = [root]
-    files = set()
+    visited = 0
     while pending:
-        for entry in pending.pop().iterdir():
-            try:
-                info = entry.lstat()
-            except FileNotFoundError:
-                continue
-            if is_link(info):
-                continue
-            if stat.S_ISDIR(info.st_mode):
-                if entry.name not in SKIP_DIRECTORIES and not _git_marker(entry):
-                    pending.append(entry)
-            elif stat.S_ISREG(info.st_mode) and language_of(entry) is not None:
-                files.add(entry.relative_to(root))
-    return files
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                visited += 1
+                if visited > _MAX_WALK_ENTRIES:
+                    raise DiscoveryError(
+                        f"Scan exceeds {_MAX_WALK_ENTRIES:,} directory entries. "
+                        "Select a smaller directory."
+                    )
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if is_link(info):
+                    continue
+                path = Path(entry.path)
+                if stat.S_ISDIR(info.st_mode):
+                    if entry.name not in SKIP_DIRECTORIES and not _git_marker(path):
+                        pending.append(path)
+                elif stat.S_ISREG(info.st_mode) and language_of(path) is not None:
+                    yield path.relative_to(root)
+
+
+def _select_files(root: Path, candidates: Iterable[Path]) -> tuple[Path, ...]:
+    files = []
+    for relative in candidates:
+        if _is_source_file(root, relative):
+            if len(files) == _MAX_SOURCE_FILES:
+                raise DiscoveryError(
+                    f"Scan exceeds {_MAX_SOURCE_FILES:,} source files. Select a smaller directory."
+                )
+            files.append(relative)
+    files.sort(key=Path.as_posix)
+    return tuple(files)
 
 
 def _is_source_file(root: Path, relative: Path) -> bool:
