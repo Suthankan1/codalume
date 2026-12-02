@@ -2,6 +2,9 @@
 
 import os
 import subprocess
+import tempfile
+from contextlib import nullcontext
+from pathlib import Path
 
 from codalume.discovery import Language, SourceTree, executable
 from codalume.source_edit import EditProposals, SourceChange
@@ -9,6 +12,7 @@ from codalume.source_io import read_snapshot
 from codalume.tool_process import ToolOutputError, run_tool
 
 _BIOME = ("biome", "format", "--colors=off")
+BIOME_LANGUAGES = frozenset({Language.javascript, Language.typescript})
 
 COMMANDS = {
     Language.csharp: (
@@ -53,7 +57,9 @@ class ExternalFormatError(Exception):
     """A formatter was unavailable or could not format source."""
 
 
-def propose_external_format(sources: SourceTree, language: Language) -> list[SourceChange]:
+def propose_external_format(
+    sources: SourceTree, language: Language, *, isolated: bool = False
+) -> list[SourceChange]:
     name, *arguments = COMMANDS[language]
     tool = executable(name)
     if tool is None:
@@ -67,16 +73,34 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
         env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
     if name == "csharpier":
         env.update(DOTNET_CLI_TELEMETRY_OPTOUT="1")
+    try:
+        with tempfile.TemporaryDirectory() if isolated else nullcontext() as directory:
+            cwd = sources.root
+            if directory is not None:
+                cwd = Path(directory).resolve()
+                config = cwd / "biome.json"
+                config.write_text('{"root":true}\n', encoding="utf-8")
+                arguments.extend(("--config-path", str(config)))
+            return _format_sources(sources, language, [tool, *arguments], env, cwd)
+    except OSError as exc:
+        raise ExternalFormatError(f"Could not prepare {name} formatting: {exc}") from exc
+
+
+def _format_sources(
+    sources: SourceTree, language: Language, command: list[str], env: dict[str, str], cwd: Path
+) -> list[SourceChange]:
+    name = COMMANDS[language][0]
     proposals = EditProposals()
     for file in sources.files_for(language):
         before = read_snapshot(sources.root, file)
-        command = [tool, *arguments]
+        invocation = command.copy()
         if filename_option := FILENAME_OPTIONS.get(name):
-            command.extend((filename_option, str(sources.root / file)))
+            filename = file if cwd == sources.root else Path(f"stdin{file.suffix}")
+            invocation.extend((filename_option, str(cwd / filename)))
         try:
             result = run_tool(
-                command,
-                cwd=sources.root,
+                invocation,
+                cwd=cwd,
                 env=env,
                 content=before.content,
             )

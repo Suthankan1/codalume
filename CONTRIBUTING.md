@@ -90,7 +90,7 @@ Contributions should support the project's intended direction:
 
 - Prefer established language-specific formatters and linters over reimplementing them.
 - Respect repository configuration and existing conventions.
-- Keep Ruff configuration isolation opt-in and test it alongside the native defaults.
+- Keep Ruff and Biome configuration isolation opt-in and test it alongside native configuration.
 - Keep read-only analysis separate from operations that modify files.
 - Make proposed changes inspectable and require explicit intent before writing.
 - Keep deterministic formatting and safe lint fixes separate from semantic refactoring.

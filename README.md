@@ -247,6 +247,11 @@ on `PATH` as `biome` (or `biome.exe` on Windows). Codalume passes the
 source snapshot and its existing filename to Biome. This lets Biome select
 native formatter settings and exclusions while Codalume controls writes.
 Choose either JavaScript or TypeScript for each run.
+Use `--isolated` to format with Biome defaults. In that mode Codalume runs
+Biome from a temporary directory under a minimal configuration and supplies
+only the source bytes and the language extension. Project settings and
+Biome exclusions are skipped. Codalume's own discovery and Git exclusions
+still apply.
 
 ### Format Terraform configuration
 
@@ -333,8 +338,9 @@ The intended default is local processing. The initial product is not planned to 
 Run Codalume with trusted local executables on `PATH`. Native tool configuration
 can refer to files outside the scan directory. For pull requests where you
 want to ignore repository Ruff settings, use `check --isolated` in a fresh
-checkout. The flag affects Ruff settings only. Tool processes still run with
-the current user's permissions.
+checkout. `format --isolated` can also bypass project Biome settings for
+JavaScript and TypeScript. Tool processes still run with the current user's
+permissions.
 
 Each native tool invocation has a 30-second deadline. Codalume checks output
 size during execution and fails with status 2 if a tool emits more than 32 MiB

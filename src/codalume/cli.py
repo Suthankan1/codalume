@@ -9,7 +9,11 @@ import typer
 from codalume import __version__
 from codalume.diagnostics import Diagnostic, github_annotation
 from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
-from codalume.external_formatter import ExternalFormatError, propose_external_format
+from codalume.external_formatter import (
+    BIOME_LANGUAGES,
+    ExternalFormatError,
+    propose_external_format,
+)
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, lint, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
@@ -137,8 +141,10 @@ def _edit(
         typer.echo("codalume: Choose one of --diff and --write.", err=True)
         raise typer.Exit(2)
     try:
-        if isolated and language != Language.python:
-            raise SourceError("--isolated is only available for Python formatting.")
+        if isolated and language != Language.python and language not in BIOME_LANGUAGES:
+            raise SourceError(
+                "--isolated is only available for Python, JavaScript, and TypeScript formatting."
+            )
         if write and not supports_write():
             raise SourceError(
                 "Writing changes requires a platform with directory-descriptor support."
@@ -147,7 +153,7 @@ def _edit(
         if language == Language.python:
             changes = propose_changes(sources, lint_fixes=lint_fixes, isolated=isolated)
         else:
-            changes = propose_external_format(sources, language)
+            changes = propose_external_format(sources, language, isolated=isolated)
         if write:
             apply_changes(sources.root, changes)
     except (ExternalFormatError, RuffError, SourceError) as exc:
@@ -184,7 +190,10 @@ def format_sources(
     diff: DiffOption = False,
     write: WriteOption = False,
     language: Annotated[Language, typer.Option(help="Language to format.")] = Language.python,
-    isolated: IsolatedOption = False,
+    isolated: Annotated[
+        bool,
+        typer.Option("--isolated", help="Ignore Ruff or Biome configuration files."),
+    ] = False,
 ) -> None:
     """Check formatting or explicitly preview or write changes."""
     _edit(path, diff=diff, write=write, lint_fixes=False, isolated=isolated, language=language)
