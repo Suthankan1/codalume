@@ -39,6 +39,7 @@ Existing formatters and linters solve important parts of this problem. Codalume'
 
 ## Current capabilities
 
+- Report local tool availability and platform write support with `doctor`.
 - Discover supported source files in Git working trees and ordinary directories.
 - Check formatting, preview diffs, and explicitly write formatting changes with the local formatter for each supported language.
 - Report Python lint and offer safe Ruff fixes. Run built-in Biome lint for JavaScript and TypeScript in isolated mode.
@@ -147,9 +148,22 @@ The committed `uv.lock` gives contributors and CI the same dependency resolution
 ```bash
 uv run --locked codalume --version
 uv run --locked codalume --help
+uv run --locked codalume doctor
 uv run --locked codalume scan .
 uv run --locked codalume check src --format json
 ```
+
+### Check your local setup
+
+Run `codalume doctor` to see which language tools are on `PATH`, whether
+guarded writes are supported by your platform, and where to find installation
+instructions. The optional Go helper is only needed for Go readability.
+
+Doctor checks absolute `PATH` entries. It does not run tools, read repository
+sources or configuration, install anything, or make network requests.
+Finding an executable does not verify its version or compatibility.
+Missing tools and unavailable writes are informational and return exit status
+0 when the report is produced. A failure to inspect `PATH` returns status 2.
 
 ### Scan source files
 
