@@ -82,6 +82,8 @@ def run_tool(
                             os.killpg(process.pid, signal.SIGKILL)
                         except ProcessLookupError:
                             pass
+                        except PermissionError:
+                            process.kill()
                     else:
                         process.kill()
 

@@ -77,7 +77,17 @@ def propose_external_format(
     if name == "csharpier":
         env.update(DOTNET_CLI_TELEMETRY_OPTOUT="1")
     try:
-        with tempfile.TemporaryDirectory() if isolated else nullcontext() as directory:
+        if isolated:
+            temp_root = Path(tempfile.gettempdir()).resolve()
+            if temp_root.is_relative_to(sources.repository or sources.root):
+                raise ExternalFormatError(
+                    "Isolated Biome formatting requires a temporary directory outside the project. "
+                    "Set TMPDIR, TEMP, or TMP to an external directory."
+                )
+            workspace = tempfile.TemporaryDirectory(dir=temp_root)
+        else:
+            workspace = nullcontext()
+        with workspace as directory:
             cwd = sources.root
             if directory is not None:
                 cwd = Path(directory).resolve()
