@@ -20,7 +20,7 @@ def run_cli() -> None:
     workers = int(sys.argv.pop(2))
     del sys.argv[1]
 
-    def parallel(sources, *, isolated):
+    def check_files(sources, *, isolated):
         tool = ruff.require_ruff()
         config = ("--isolated",) if isolated else ()
         files = iter(sources.python_files)
@@ -39,6 +39,12 @@ def run_cli() -> None:
                 *config,
             )
 
+        if workers == 1:
+            for file in files:
+                result = check(file)
+                yield from ruff._normalize(file, result.stdout, result.returncode)
+            return
+
         with ThreadPoolExecutor(max_workers=workers) as pool:
             pending = deque()
             for file in islice(files, workers):
@@ -56,8 +62,7 @@ def run_cli() -> None:
                 for _, result in pending:
                     result.cancel()
 
-    if workers > 1:
-        ruff._lint = parallel
+    ruff._lint = check_files
     app()
 
 

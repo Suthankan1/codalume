@@ -10,7 +10,7 @@ uv run --locked python benchmarks/ruff_check_concurrency.py
 
 The script creates disposable Git trees with small Python files. Each timed
 sample starts a fresh CLI process, discovers files, and captures a JSON
-report. The serial path is the current adapter. The prototype starts one
+report. The serial path mirrors the baseline adapter. The prototype starts one
 Ruff invocation per file through the same source reader and tool runner.
 It schedules up to a fixed number of files and consumes results in
 discovery order. Samples use the same fixtures and vary the order of worker
