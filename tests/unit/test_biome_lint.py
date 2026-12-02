@@ -13,16 +13,17 @@ runner = CliRunner()
 requires_biome = pytest.mark.skipif(executable("biome") is None, reason="Biome is unavailable")
 
 
-def lint_args(root: Path) -> list[str]:
-    return ["check", str(root), "--language=javascript", "--lint", "--isolated"]
+def lint_args(root: Path, language: str = "javascript") -> list[str]:
+    return ["check", str(root), f"--language={language}", "--lint", "--isolated"]
 
 
-def test_biome_lint_requires_explicit_isolation(tmp_path: Path) -> None:
-    result = runner.invoke(app, ["check", str(tmp_path), "--language=javascript", "--lint"])
+@pytest.mark.parametrize("language", ["javascript", "typescript"])
+def test_biome_lint_requires_explicit_isolation(tmp_path: Path, language: str) -> None:
+    result = runner.invoke(app, ["check", str(tmp_path), f"--language={language}", "--lint"])
 
     assert result.exit_code == 2
     assert result.stdout == ""
-    assert "Use --language javascript --isolated with --lint" in result.stderr
+    assert "Use --lint --isolated" in result.stderr
 
 
 @pytest.mark.parametrize("version", [None, b"Version: 2.6.10\n"])
@@ -157,3 +158,52 @@ def test_biome_lint_enforces_budgets_without_partial_output(tmp_path, monkeypatc
     assert result.exit_code == 2
     assert result.stdout == ""
     assert expected in result.stderr
+
+
+@requires_biome
+def test_biome_lint_maps_typescript_and_tsx_snapshots(tmp_path: Path) -> None:
+    files = {
+        "a sample.ts": b"export const same = (value: number) => value == 1;\n",
+        "view.tsx": b"export const view = (value: number) => <span>{value == 1}</span>;\n",
+        "ignored.js": b"let local = 1;\n",
+        "biome.json": b'{"linter":{"rules":{"suspicious":{"noDoubleEquals":"off"}}}}\n',
+    }
+    for name, content in files.items():
+        (tmp_path / name).write_bytes(content)
+
+    result = runner.invoke(app, [*lint_args(tmp_path, "typescript"), "--format=json"])
+
+    assert result.exit_code == 1, result.stderr
+    assert result.stderr == ""
+    report = json.loads(result.stdout)
+    assert report["schema_version"] == 1
+    findings = report["diagnostics"]
+    assert [(d["path"], d["code"], d["line"], d["column"], d["severity"]) for d in findings] == [
+        (name, "lint/suspicious/noDoubleEquals", 1, files[name].index(b"==") + 1, "error")
+        for name in ("a sample.ts", "view.tsx")
+    ]
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == files
+
+
+@requires_biome
+def test_tsx_lint_returns_parse_findings_and_rejects_oversized_sources(tmp_path: Path) -> None:
+    source = tmp_path / "view.tsx"
+    broken = b"export const view = <;\n"
+    source.write_bytes(broken)
+    args = [*lint_args(tmp_path, "typescript"), "--format=json"]
+
+    result = runner.invoke(app, args)
+    assert result.exit_code == 1, result.stderr
+    findings = json.loads(result.stdout)["diagnostics"]
+    assert any(d["path"] == "view.tsx" and d["code"] == "BIOME000" for d in findings)
+    assert source.read_bytes() == broken
+
+    large = tmp_path / "z.tsx"
+    with large.open("wb") as handler:
+        handler.truncate(biome.MAX_SOURCE_BYTES + 1)
+    failed = runner.invoke(app, args)
+    assert failed.exit_code == 2
+    assert failed.stdout == ""
+    assert "8 MiB limit" in failed.stderr
+    assert source.read_bytes() == broken
+    assert large.stat().st_size == biome.MAX_SOURCE_BYTES + 1

@@ -59,7 +59,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Go | gofmt from the Go toolchain | Go formatting diagnostics |
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
 | JavaScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
-| TypeScript | Biome 2.6.9 | Formatting diagnostics |
+| TypeScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
 | C# | CSharpier 1.4.2 | C# formatting diagnostics |
 | Terraform | Terraform 1.16.3 | Terraform formatting diagnostics |
 
@@ -301,10 +301,11 @@ the source bytes and the language extension. Project settings and
 Biome exclusions are skipped. Codalume's own discovery and Git exclusions
 still apply.
 
-### Lint JavaScript with Biome
+### Lint JavaScript and TypeScript with Biome
 
 ```bash
 codalume check [PATH] --language javascript --lint --isolated --format json
+codalume check [PATH] --language typescript --lint --isolated --format json
 ```
 
 This mode uses the built-in rules from Biome 2.6.9. Codalume lints a
