@@ -9,6 +9,7 @@ from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import SourceTree, executable
 from codalume.source_edit import SourceChange
 from codalume.source_io import read_snapshot, read_source
+from codalume.tool_process import ToolOutputError, run_tool
 
 
 class RuffError(Exception):
@@ -28,17 +29,16 @@ def _run(
     # Ruff has environment settings for an output file and a cache directory.
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("RUFF_")}
     try:
-        result = subprocess.run(
+        result = run_tool(
             [tool, *arguments, "--color", "never", "--no-cache"],
-            input=content,
+            content=content,
             cwd=root,
             env=env,
-            capture_output=True,
-            timeout=30,
-            check=False,
         )
     except subprocess.TimeoutExpired as exc:
         raise RuffError(f"Ruff timed out on {file.as_posix()!r}.") from exc
+    except ToolOutputError as exc:
+        raise RuffError(f"Ruff failed on {file.as_posix()!r}: {exc}") from exc
     except (OSError, ValueError) as exc:
         raise RuffError(f"Could not run Ruff: {exc}") from exc
     if result.returncode not in (0, 1):

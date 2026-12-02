@@ -331,6 +331,11 @@ want to ignore repository Ruff settings, use `check --isolated` in a fresh
 checkout. The flag affects Ruff settings only. Tool processes still run with
 the current user's permissions.
 
+Each native tool invocation has a 30-second deadline. Codalume checks output
+size during execution and fails with status 2 if a tool emits more than 32 MiB
+on stdout or 1 MiB on stderr. It buffers tool input and output in private local
+temporary files and discards them when the invocation ends.
+
 ## License
 
 Codalume is licensed under the [Apache License 2.0](LICENSE).

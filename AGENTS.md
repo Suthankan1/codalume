@@ -103,6 +103,7 @@ Codalume will inspect developer repositories, which may contain private source c
 - Do not overwrite, delete, or modify user files during discovery or analysis.
 - Invoke external tools with argument arrays and without shell interpolation. Do not construct shell commands from repository content or user-controlled values.
 - Apply explicit working directories, timeouts, and controlled environment handling to subprocesses.
+- Use the shared tool runner to enforce the deadline and capture limits. Tool input and output are staged in private temporary files outside the project by default.
 - Capture and report useful tool errors without leaking secrets or dumping unrelated source code.
 - Do not execute repository scripts, hooks, or configuration code merely because a repository was scanned.
 
