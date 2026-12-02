@@ -114,3 +114,12 @@ jobs:
 
       - name: Build distributions
         run: uv build
+
+      - name: Smoke test the built wheel
+        run: |
+          wheels=(dist/*.whl)
+          test "${#wheels[@]}" = 1
+          test -f "${wheels[0]}"
+          uvx --no-config --from "./${wheels[0]}" codalume --version
+          uvx --no-config --from "./${wheels[0]}" --with ruff==0.17.6 \
+            codalume check src --format json

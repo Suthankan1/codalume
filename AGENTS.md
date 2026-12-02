@@ -8,7 +8,7 @@ Codalume is an open-source, local-first, language-independent code readability a
 
 The product direction is a Python modular monolith with a CLI-first interface. The intended core integrates established language-specific formatters and linters, adds explainable repository-aware readability analysis, and provides safe, reviewable changes.
 
-**Current status:** The Typer CLI supports help, version, read-only source discovery for supported file types via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json|github]`. Python formatting and safe lint fixes have read-only previews and explicit write modes via `format` and `fix`. Select a language with `format --language` and the corresponding local formatter. Python is the default. The `readability` command reports function span and control-flow nesting using Python's AST. It supports project thresholds and CLI overrides. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
+**Current status:** See [CHANGELOG.md](CHANGELOG.md) for the alpha candidate. The Typer CLI supports help, version, read-only source discovery for supported file types via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json|github]`. Python formatting and safe lint fixes have read-only previews and explicit write modes via `format` and `fix`. Select a language with `format --language` and the corresponding local formatter. Python is the default. The `readability` command reports function span and control-flow nesting using Python's AST. It supports project thresholds and CLI overrides. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
 
 ## 2. Core engineering principles
 
@@ -76,6 +76,7 @@ Python uses Ruff. The other formatter integrations are gofmt, Google Java Format
   - `uv run --locked ruff check .` — run lint checks.
   - `uv run --locked ruff format --check .` — verify formatting without modifying files.
   - `uv build` — build source and wheel distributions.
+  - Follow [local alpha verification](docs/release.md) to install and exercise the built wheel independently of the development environment.
   - `uv run --locked codalume --version` and `uv run --locked codalume --help` — smoke-test the installed CLI.
 - Run `uv lock` when updating dependencies. Commit the lockfile with the dependency changes so local development and CI share the same resolution.
 - Run the narrowest relevant checks first, followed by broader checks when appropriate.
