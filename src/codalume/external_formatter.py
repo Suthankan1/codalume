@@ -8,14 +8,14 @@ from io import BytesIO
 from itertools import zip_longest
 from pathlib import Path
 
-from codalume.biome import BiomeError, isolated_biome_workspace
+from codalume.biome import BIOME_EXECUTABLE, BiomeError, isolated_biome_workspace
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import Language, SourceTree, executable
 from codalume.source_edit import EditProposals, SourceChange
 from codalume.source_io import read_snapshot
 from codalume.tool_process import ToolOutputError, run_tool
 
-_BIOME = ("biome", "format", "--colors=off")
+_BIOME = (BIOME_EXECUTABLE, "format", "--colors=off")
 BIOME_LANGUAGES = frozenset({Language.javascript, Language.typescript})
 
 COMMANDS = {
@@ -51,7 +51,7 @@ _FORMAT_CHECK_CODES = {
     Language.csharp: "CS001",
 }
 
-FILENAME_OPTIONS = {"biome": "--stdin-file-path", "csharpier": "--stdin-path"}
+FILENAME_OPTIONS = {BIOME_EXECUTABLE: "--stdin-file-path", "csharpier": "--stdin-path"}
 STARTUP_ENV = frozenset(
     {
         "JAVA_TOOL_OPTIONS",

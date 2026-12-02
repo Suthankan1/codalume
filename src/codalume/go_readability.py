@@ -12,7 +12,7 @@ from codalume.readability import ReadabilityError
 from codalume.source_io import read_source
 from codalume.tool_process import ToolOutputError, run_tool
 
-_TOOL = "codalume-go-readability"
+GO_READABILITY_EXECUTABLE = "codalume-go-readability"
 
 
 def _position(item: dict[str, object]) -> tuple[int, int]:
@@ -74,9 +74,11 @@ def _normalize(file: Path, output: bytes, max_parameters: int) -> Iterator[Diagn
 
 def analyze_go(sources: SourceTree, max_parameters: int) -> list[Diagnostic]:
     """Report parameter counts using source snapshots and a trusted local helper."""
-    tool = executable(_TOOL)
+    tool = executable(GO_READABILITY_EXECUTABLE)
     if tool is None:
-        raise ReadabilityError(f"Put {_TOOL} on PATH. See the Go readability setup in the README.")
+        raise ReadabilityError(
+            f"Put {GO_READABILITY_EXECUTABLE} on PATH. See the Go readability setup in the README."
+        )
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GO")}
 
     def findings() -> Iterator[Diagnostic]:

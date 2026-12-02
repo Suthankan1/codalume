@@ -129,6 +129,9 @@ Contributions should support the project's intended direction:
 - Keep diagnostic collection bounded and apply the same report limits to all output formats.
 - Verify that guarded-write preflight rejects unsupported file metadata before any replacement.
 - Run native tools through the shared runner so deadline and output checks apply consistently.
+- Update the native capability inventory in `src/codalume/capabilities.py` when an operation
+  changes its tool requirements. Inventory checks only resolve executables on PATH. Adapters
+  still own invocation, isolation, and version checks.
 - Keep AI integrations optional; never make an LLM a requirement for core functionality.
 - Avoid unnecessary network access, telemetry, and source-code uploads.
 

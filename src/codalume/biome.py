@@ -13,6 +13,7 @@ from codalume.discovery import Language, SourceTree, executable
 from codalume.source_io import MAX_SOURCE_BYTES, read_source
 from codalume.tool_process import ToolOutputError, run_tool
 
+BIOME_EXECUTABLE = "biome"
 _LINT_VERSION = "2.6.9"
 
 
@@ -103,7 +104,7 @@ def _diagnostics(
 
 def lint_biome(sources: SourceTree, language: Language) -> list[Diagnostic]:
     """Lint bounded snapshots with the tested built-in Biome rules."""
-    tool = executable("biome")
+    tool = executable(BIOME_EXECUTABLE)
     if tool is None:
         raise BiomeError(f"Biome {_LINT_VERSION} is required. Put its executable on PATH.")
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("BIOME_")}
