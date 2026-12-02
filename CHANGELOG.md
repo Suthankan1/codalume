@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run read-only Python lint checks with up to four concurrent Ruff processes.
 - Terminate the native tool process group when interrupting a running tool on macOS or Linux.
 
 - Add Go formatting diagnostics through `check --language go`, with text, JSON, and GitHub output.

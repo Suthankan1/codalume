@@ -183,6 +183,11 @@ discovery. Put Ruff on `PATH`. Development and CI install Ruff 0.17.6 from
 the lockfile. Ruff applies native configuration and exclusions, including
 nested settings and per-file ignores. Codalume passes source through stdin,
 disables fixes and the Ruff cache, and leaves project files untouched.
+Python checks process up to four source snapshots in parallel and report
+findings in source order. Each Ruff invocation uses the corresponding
+original filename for settings. An operational failure prevents partial
+diagnostic output.
+
 Pass `--isolated` to use Ruff's built-in defaults and ignore project and user
 Ruff configuration. Codalume's file discovery and Git exclusions still apply.
 

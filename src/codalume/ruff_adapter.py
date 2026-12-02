@@ -3,7 +3,11 @@
 import json
 import os
 import subprocess
-from collections.abc import Iterator
+from collections import deque
+from collections.abc import Generator, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from itertools import islice
 from pathlib import Path
 
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
@@ -11,6 +15,8 @@ from codalume.discovery import SourceTree, executable
 from codalume.source_edit import EditProposals, SourceChange
 from codalume.source_io import read_snapshot, read_source
 from codalume.tool_process import ToolOutputError, run_tool
+
+_CHECK_WORKERS = 4
 
 
 class RuffError(Exception):
@@ -139,16 +145,19 @@ def _normalize(file: Path, output: bytes, status: int) -> Iterator[Diagnostic]:
         raise RuffError(f"Ruff returned invalid JSON diagnostics for {file.as_posix()!r}.") from exc
 
 
-def _lint(sources: SourceTree, *, isolated: bool) -> Iterator[Diagnostic]:
+def _lint(sources: SourceTree, *, isolated: bool) -> Generator[Diagnostic, None, None]:
     tool = require_ruff()
     config = ("--isolated",) if isolated else ()
-    for file in sources.python_files:
-        content = read_source(sources.root, file)
-        result = run_ruff(
+    python_files = sources.python_files
+    if not python_files:
+        return
+
+    def check(file: Path) -> subprocess.CompletedProcess[bytes]:
+        return run_ruff(
             tool,
             sources.root,
             file,
-            content,
+            read_source(sources.root, file),
             "check",
             "--no-fix",
             "--no-fix-only",
@@ -156,8 +165,31 @@ def _lint(sources: SourceTree, *, isolated: bool) -> Iterator[Diagnostic]:
             "json",
             *config,
         )
+
+    if len(python_files) == 1:
+        file = python_files[0]
+        result = check(file)
         yield from _normalize(file, result.stdout, result.returncode)
+        return
+
+    files = iter(python_files)
+    with ThreadPoolExecutor(max_workers=_CHECK_WORKERS) as pool:
+        pending = deque((file, pool.submit(check, file)) for file in islice(files, _CHECK_WORKERS))
+        try:
+            while pending:
+                file, future = pending.popleft()
+                result = future.result()
+                yield from _normalize(file, result.stdout, result.returncode)
+                # Release this result's buffers before letting another child start.
+                del future, result
+                next_file = next(files, None)
+                if next_file is not None:
+                    pending.append((next_file, pool.submit(check, next_file)))
+        finally:
+            for _, future in pending:
+                future.cancel()
 
 
 def lint(sources: SourceTree, *, isolated: bool = False) -> list[Diagnostic]:
-    return sorted_diagnostics(_lint(sources, isolated=isolated))
+    with closing(_lint(sources, isolated=isolated)) as findings:
+        return sorted_diagnostics(findings)
