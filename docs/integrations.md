@@ -106,3 +106,20 @@ produced `F401`. Opening that entry in the Problems table navigated to the
 expected file and position.
 
 [VS Code tasks and problem matchers](https://code.visualstudio.com/docs/debugtest/tasks)
+
+## JSON diagnostics
+
+Use `check --format json` or `readability --format json` to receive a
+versioned report on stdout. The [version 1 JSON example](examples/diagnostics-v1.json)
+shows a parse error and readability warnings. An automated test compares
+the decoded CLI report with this file.
+
+Paths are relative to the selected scan directory and use forward slashes.
+Spaces and Unicode are part of the decoded path string. Lines and columns
+are positive, 1-based integers. Findings are ordered by path, start line,
+start column, code, and message. The example includes two rules at the same
+location to show their order.
+
+Exit status 0 returns a report with an empty `diagnostics` array. Status 1
+returns a report containing findings. Status 2 reports an operational error
+on stderr and leaves stdout empty.

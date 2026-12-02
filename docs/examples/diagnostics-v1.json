@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "diagnostics": [
+    {
+      "path": "a invalid.py",
+      "line": 1,
+      "column": 9,
+      "end_line": 1,
+      "end_column": 9,
+      "code": "PY000",
+      "message": "Could not parse Python: unmatched ')'",
+      "severity": "error"
+    },
+    {
+      "path": "λ samples/space name.py",
+      "line": 1,
+      "column": 1,
+      "end_line": 1,
+      "end_column": 2,
+      "code": "PY001",
+      "message": "Function 'choose' spans 4 lines (limit 2). Consider extracting a cohesive part if it can be named clearly.",
+      "severity": "warning"
+    },
+    {
+      "path": "λ samples/space name.py",
+      "line": 1,
+      "column": 1,
+      "end_line": 1,
+      "end_column": 2,
+      "code": "PY003",
+      "message": "Function 'choose' declares 1 parameters (limit 0). Consider grouping closely related inputs.",
+      "severity": "warning"
+    },
+    {
+      "path": "λ samples/space name.py",
+      "line": 2,
+      "column": 5,
+      "end_line": 2,
+      "end_column": 6,
+      "code": "PY002",
+      "message": "Function 'choose' reaches control-flow depth 1 (limit 0). Consider guard clauses or extracting a nested operation.",
+      "severity": "warning"
+    }
+  ]
+}
