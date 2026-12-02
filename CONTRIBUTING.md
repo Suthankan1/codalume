@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to Codalume!
 
-Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the CLI discovers Python, Go, and Java files, runs Python lint and readability checks, and previews or explicitly writes formatting and safe Python lint fixes.
+Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the CLI discovers Python, Go, Java, JavaScript, and TypeScript files, runs Python lint and readability checks, and previews or explicitly writes formatting and safe Python lint fixes.
 
 This guide explains how to propose changes and collaborate while the project is still taking shape.
 
@@ -58,7 +58,7 @@ uv run --locked codalume format src
 uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 ```
 
-Put Git, `gofmt`, and `google-java-format` on `PATH` for the corresponding tool tests. Linux CI verifies the Google Java Format integration against the official v2.0.0 binary. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS.
+Put Git, `gofmt`, `google-java-format`, and `biome` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0 and Biome 2.6.9 binaries. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS.
 
 ## Before making a substantial change
 

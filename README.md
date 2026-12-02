@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** Codalume discovers Python, Go, and Java source files. It provides Python lint, safe fixes, and readability checks, plus formatting for all three languages.
+> **Project status: Early development.** Codalume discovers Python, Go, Java, JavaScript, and TypeScript sources. It provides formatting for those languages and Python lint, safe fixes, and readability checks.
 
 ## Why Codalume?
 
@@ -45,7 +45,7 @@ The initial implementation will focus on a small, well-tested set of integration
 | Initial | Python | Ruff |
 | Available | Java | Google Java Format |
 | Available | Go | gofmt formatting |
-| Later | JavaScript / TypeScript | Prettier or Biome, plus ESLint where appropriate |
+| Available | JavaScript / TypeScript | Biome formatting |
 | Later | C# | dotnet format and .NET analyzers |
 | Later | Terraform | terraform fmt and TFLint |
 
@@ -137,7 +137,9 @@ uv run --locked codalume check src --format json
 `codalume scan [PATH]` scans the current directory by default. The selected
 directory sets the scan boundary, including when it is a subdirectory of a Git
 working tree. It prints the language and relative path separated by a tab. It recognizes
-Python (`.py` and `.pyi`), Go (`.go`), and Java (`.java`), sorted by path. Paths containing control characters
+Python (`.py`, `.pyi`), Go (`.go`), Java (`.java`), JavaScript
+(`.js`, `.jsx`, `.cjs`, `.mjs`), and TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`).
+The output is sorted by path. Paths containing control characters
 are JSON-quoted. An empty result is a successful scan. Invalid paths and
 discovery errors exit with status 2.
 
@@ -221,6 +223,19 @@ Windows). Codalume passes Java source through stdin and uses Google style
 with import changes, modifier reordering, syntax cleanups, and string and
 Javadoc reflow disabled. The same check, diff, and guarded write behavior
 applies.
+
+### Format JavaScript or TypeScript
+
+```bash
+codalume format [PATH] --language javascript --diff
+codalume format [PATH] --language typescript --write
+```
+
+Put the [Biome 2.6.9](https://biomejs.dev/reference/cli/#biome-format) executable
+on `PATH` as `biome` (or `biome.exe` on Windows). Codalume passes the
+source snapshot and its existing filename to Biome. This lets Biome select
+native formatter settings and exclusions while Codalume controls writes.
+Choose either JavaScript or TypeScript for each run.
 
 ### Review Python readability
 

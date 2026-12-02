@@ -35,6 +35,8 @@ class Language(StrEnum):
     python = "python"
     go = "go"
     java = "java"
+    javascript = "javascript"
+    typescript = "typescript"
 
 
 _FILE_LANGUAGES = {
@@ -42,6 +44,14 @@ _FILE_LANGUAGES = {
     ".pyi": Language.python,
     ".go": Language.go,
     ".java": Language.java,
+    ".js": Language.javascript,
+    ".jsx": Language.javascript,
+    ".cjs": Language.javascript,
+    ".mjs": Language.javascript,
+    ".ts": Language.typescript,
+    ".tsx": Language.typescript,
+    ".cts": Language.typescript,
+    ".mts": Language.typescript,
 }
 
 
