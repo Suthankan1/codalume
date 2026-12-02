@@ -56,7 +56,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Language | Local formatter | Diagnostics and fixes |
 | --- | --- | --- |
 | Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
-| Go | gofmt from the Go toolchain | |
+| Go | gofmt from the Go toolchain | Go formatting diagnostics |
 | Java | Google Java Format 2.0.0 | |
 | JavaScript / TypeScript | Biome 2.6.9 | |
 | C# | CSharpier 1.4.2 | |
@@ -237,13 +237,16 @@ how many files were already updated.
 codalume format [PATH] --language go
 codalume format [PATH] --language go --diff
 codalume format [PATH] --language go --write
+codalume check [PATH] --language go --format json
 ```
 
 Put [`gofmt`](https://pkg.go.dev/cmd/gofmt) on `PATH`. Codalume sends
 selected `.go` files through stdin and uses the same check, diff, and guarded
-write behavior as Python formatting. It uses standard `gofmt` output.
-Python remains the default language for `format` and powers `check`,
-`fix`, and `readability`.
+write behavior as Python formatting. `check --language go` reports `GO001`
+at the first changed line of each file that standard `gofmt` would reformat.
+Use `--format text`, `json`, or `github` with the same exit statuses as Python
+checks. Formatter errors return status 2. Python is still the default for
+`format` and `check`. `fix` and `readability` cover Python.
 
 ### Format Java code
 

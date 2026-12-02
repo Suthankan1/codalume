@@ -1,7 +1,8 @@
 # CI and editor integration
 
-Codalume can report Python findings to GitHub Actions or VS Code. Both examples
-run read-only checks and leave formatting or fixes to an explicit CLI command.
+Codalume can report Python findings to GitHub Actions or VS Code. GitHub
+annotations also support Go formatting findings. Both examples run read-only
+checks and leave formatting or fixes to an explicit CLI command.
 
 ## GitHub Actions
 
@@ -10,6 +11,8 @@ files and lines. For a nested scan in a Git working tree, the annotation paths
 are relative to the repository root. A clean run exits 0, findings exit 1,
 and operational errors exit 2. GitHub displays annotations in the workflow
 and may display them in the pull request.
+Use `check --language go --format github` to annotate Go formatting findings on
+a runner with `gofmt` on `PATH`.
 
 Add this workflow to the repository you want to check. Replace
 `REPLACE_WITH_A_FULL_COMMIT_SHA` with the full SHA of the Codalume revision you

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -74,3 +75,45 @@ def test_go_format_reports_missing_tool(tmp_path: Path, monkeypatch) -> None:
     result = runner.invoke(app, ["format", str(tmp_path), "--language=go"])
     assert result.exit_code == 2
     assert "gofmt is required" in result.stderr
+
+
+@requires_gofmt
+def test_go_check_reports_first_changed_line_without_writing(tmp_path: Path) -> None:
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    source = nested / "needs format.go"
+    before = b"package demo\n\nfunc value()int{return 1}\n"
+    source.write_bytes(before)
+    (tmp_path / "ignored.py").write_bytes(b"import os\n")
+    command = ["check", str(tmp_path), "--language", "go"]
+
+    result = runner.invoke(app, [*command, "--format=json"])
+    assert result.exit_code == 1
+    assert result.stderr == ""
+    findings = json.loads(result.stdout)["diagnostics"]
+    assert len(findings) == 1
+    assert findings[0]["code"] == "GO001"
+    assert findings[0]["path"] == "nested/needs format.go"
+    assert (findings[0]["line"], findings[0]["column"]) == (3, 1)
+
+    annotation = runner.invoke(app, [*command, "--format=github"])
+    assert annotation.exit_code == 1
+    assert "::warning file=nested/needs format.go,line=3,col=1,title=GO001::" in annotation.stdout
+    assert source.read_bytes() == before
+
+    source.write_bytes(b"package demo\n\nfunc value() int { return 1 }\n")
+    clean = runner.invoke(app, command)
+    assert clean.exit_code == 0
+    assert clean.stdout == "No Go formatting findings.\n"
+
+
+@requires_gofmt
+def test_go_check_operational_errors_emit_no_partial_report(tmp_path: Path) -> None:
+    (tmp_path / "a.go").write_bytes(b"package demo\nfunc example(){}\n")
+    (tmp_path / "z.go").write_bytes(b"package demo\nfunc example(\n")
+
+    result = runner.invoke(app, ["check", str(tmp_path), "--language=go", "--format=json"])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "gofmt failed on 'z.go'" in result.stderr

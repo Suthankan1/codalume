@@ -49,7 +49,7 @@ Likely responsibilities as the product develops include:
 
 Keep language-specific tools behind narrow adapters. The core should not need to understand every formatter's unique output format or command-line options.
 
-Python uses Ruff. The other formatter integrations are gofmt, Google Java Format, Biome, terraform fmt, and CSharpier. The Ruff adapter uses native configuration by default and passes source through stdin with caching disabled. `--isolated` lets Python `check`, `format`, and `fix` run with Ruff defaults. The `check` operation disables fixes. Keep JSON diagnostics stable within their schema version. Document each readability rule's measurement and rationale. Use workflow-command escaping for GitHub annotations.
+Python uses Ruff. The other formatter integrations are gofmt, Google Java Format, Biome, terraform fmt, and CSharpier. The Ruff adapter uses native configuration by default and passes source through stdin with caching disabled. `--isolated` lets Python `check`, `format`, and `fix` run with Ruff defaults. The Python `check` operation disables fixes. Go `check --language go` reports the first changed line using the same gofmt proposal as `format`. Keep JSON diagnostics stable within their schema version. Document each readability rule's measurement and rationale. Use workflow-command escaping for GitHub annotations.
 
 ## 4. Code quality and implementation practices
 

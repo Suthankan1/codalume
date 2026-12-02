@@ -12,6 +12,7 @@ from codalume.discovery import DiscoveryError, Language, SourceTree, discover, l
 from codalume.external_formatter import (
     BIOME_LANGUAGES,
     ExternalFormatError,
+    check_go_format,
     propose_external_format,
 )
 from codalume.readability import ReadabilityError, analyze, load_limits
@@ -75,6 +76,11 @@ class ReportFormat(StrEnum):
     github = "github"
 
 
+class CheckLanguage(StrEnum):
+    python = Language.python
+    go = Language.go
+
+
 IsolatedOption = Annotated[
     bool, typer.Option("--isolated", help="Ignore Ruff configuration files.")
 ]
@@ -87,16 +93,24 @@ def check(
         ReportFormat, typer.Option("--format", help="Diagnostic output format.")
     ] = ReportFormat.text,
     isolated: IsolatedOption = False,
+    language: Annotated[
+        CheckLanguage, typer.Option(help="Language to check.")
+    ] = CheckLanguage.python,
 ) -> None:
-    """Lint discovered Python files with Ruff."""
+    """Report Ruff lint findings for Python or gofmt formatting findings for Go."""
     sources = _sources(path)
     try:
-        findings = lint(sources, isolated=isolated)
-    except (DiagnosticLimitError, RuffError, SourceError) as exc:
+        if language == CheckLanguage.go:
+            findings = check_go_format(sources)
+            empty_message = "No Go formatting findings."
+        else:
+            findings = lint(sources, isolated=isolated)
+            empty_message = "No lint findings."
+    except (DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
-    _report(findings, output, sources, empty_message="No lint findings.")
+    _report(findings, output, sources, empty_message=empty_message)
 
 
 def _report(
