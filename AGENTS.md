@@ -99,6 +99,7 @@ Codalume will inspect developer repositories, which may contain private source c
 
 - Resolve and validate paths against the intended project root.
 - Bound source and readability settings reads. The source reader rejects files larger than 8 MiB and limits the bytes read if a file grows during the read.
+- Bound file discovery in both Git and ordinary directories. Iterate ordinary directories without retaining unsupported entries.
 - Keep edit proposal limits in the shared accumulator so every formatter enforces them before previews or writes begin.
 - Apply shared report limits before emitting diagnostics so operational failures produce no partial machine-readable output.
 - Handle symlinks and path traversal deliberately; do not allow a discovered path to escape the selected project root unintentionally.

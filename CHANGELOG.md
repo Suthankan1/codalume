@@ -4,6 +4,7 @@
 
 - Add Go formatting diagnostics through `check --language go`, with text, JSON, and GitHub output.
 - Bound lint and readability report collection. Oversized reports return status 2 before emitting findings.
+- Bound the number of discovered source files and the directory entries visited outside Git working trees.
 
 ## 0.1.0a1
 

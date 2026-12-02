@@ -98,6 +98,7 @@ Contributions should support the project's intended direction:
 - Make proposed changes inspectable and require explicit intent before writing.
 - Keep deterministic formatting and safe lint fixes separate from semantic refactoring.
 - Keep source and readability settings reads within their documented size limit.
+- Preserve scan ordering and status 2 when a discovery limit is exceeded.
 - Keep the before-and-after edit budget consistent across formatter adapters.
 - Keep diagnostic collection bounded and apply the same report limits to all output formats.
 - Verify that guarded-write preflight rejects unsupported file metadata before any replacement.
