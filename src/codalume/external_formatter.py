@@ -4,8 +4,11 @@ import os
 import subprocess
 import tempfile
 from contextlib import nullcontext
+from io import BytesIO
+from itertools import zip_longest
 from pathlib import Path
 
+from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import Language, SourceTree, executable
 from codalume.source_edit import EditProposals, SourceChange
 from codalume.source_io import read_snapshot
@@ -121,3 +124,30 @@ def _format_sources(
         if before.content != result.stdout:
             proposals.add(file, before, result.stdout)
     return proposals.changes
+
+
+def _go_finding(change: SourceChange) -> Diagnostic:
+    pairs = zip_longest(BytesIO(change.before.content), BytesIO(change.after))
+    line, original = next(
+        (number, original)
+        for number, (original, formatted) in enumerate(pairs, 1)
+        if original != formatted
+    )
+    if original is None:
+        line = max(1, line - 1)
+    return Diagnostic(
+        change.file.as_posix(),
+        line,
+        1,
+        line,
+        1,
+        "GO001",
+        "File needs gofmt formatting. Preview it with codalume format --language go --diff.",
+        "warning",
+    )
+
+
+def check_go_format(sources: SourceTree) -> list[Diagnostic]:
+    return sorted_diagnostics(
+        _go_finding(change) for change in propose_external_format(sources, Language.go)
+    )

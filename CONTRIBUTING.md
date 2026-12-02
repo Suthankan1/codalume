@@ -54,7 +54,7 @@ uv run --locked codalume --version
 uv run --locked codalume --help
 uv run --locked codalume scan .
 uv run --locked codalume check src --format json
-uv run --locked codalume check src --isolated --format json
+uv run --locked codalume check . --language go --format json
 uv run --locked codalume format src
 uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 ```
