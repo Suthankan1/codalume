@@ -1,6 +1,7 @@
 """Run local tools with a deadline and bounded output capture."""
 
 import os
+import signal
 import subprocess
 import tempfile
 import time
@@ -53,7 +54,13 @@ def run_tool(
             stdin.seek(0)
 
         with subprocess.Popen(
-            command, cwd=cwd, env=env, stdin=stdin, stdout=stdout, stderr=stderr
+            command,
+            cwd=cwd,
+            env=env,
+            stdin=stdin,
+            stdout=stdout,
+            stderr=stderr,
+            start_new_session=os.name == "posix",
         ) as process:
             deadline = time.monotonic() + timeout
             try:
@@ -68,8 +75,15 @@ def run_tool(
                     except subprocess.TimeoutExpired:
                         continue
             finally:
-                if process.poll() is None:
-                    process.kill()
+                if process.returncode is None:
+                    if os.name == "posix":
+                        # The unreaped leader reserves this group ID until Popen exits.
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                    else:
+                        process.kill()
 
         return subprocess.CompletedProcess(
             command,
