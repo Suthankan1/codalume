@@ -39,6 +39,7 @@ jobs:
           uv run --locked codalume scan src
           uv run --locked codalume check src --format json
           uv run --locked codalume format src
+          uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 
       - name: Check formatting
         run: uv run --locked ruff format --check .

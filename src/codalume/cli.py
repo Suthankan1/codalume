@@ -7,7 +7,9 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
+from codalume.diagnostics import Diagnostic
 from codalume.discovery import DiscoveryError, SourceTree, discover
+from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, lint, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
 from codalume.source_io import SourceError
@@ -81,6 +83,12 @@ def check(
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
+    _report(findings, output, empty_message="No lint findings.")
+
+
+def _report(
+    findings: list[Diagnostic], output: ReportFormat, *, empty_message: str = "No findings."
+) -> None:
     if output == ReportFormat.json:
         typer.echo(json.dumps({"schema_version": 1, "diagnostics": [asdict(d) for d in findings]}))
     else:
@@ -88,7 +96,7 @@ def check(
             location = f"{_display(finding.path)}:{finding.line}:{finding.column}"
             typer.echo(f"{location} {_display(finding.code)} {_display(finding.message)}")
         if not findings:
-            typer.echo("No lint findings.")
+            typer.echo(empty_message)
     if findings:
         raise typer.Exit(1)
 
@@ -153,3 +161,29 @@ def fix(
 ) -> None:
     """Check for Ruff's safe lint fixes or explicitly preview or write them."""
     _edit(path, diff=diff, write=write, lint_fixes=True)
+
+
+@app.command()
+def readability(
+    path: DirectoryArgument = Path("."),
+    output: Annotated[
+        ReportFormat, typer.Option("--format", help="Diagnostic output format.")
+    ] = ReportFormat.text,
+    max_function_lines: Annotated[
+        int | None, typer.Option(min=1, help="Maximum function span in lines.")
+    ] = None,
+    max_nesting: Annotated[
+        int | None, typer.Option(min=0, help="Maximum control-flow depth in a function.")
+    ] = None,
+) -> None:
+    """Report Python function size and control-flow depth."""
+    sources = _sources(path)
+    try:
+        limits = load_limits(
+            sources, max_function_lines=max_function_lines, max_nesting=max_nesting
+        )
+        findings = analyze(sources, limits)
+    except (ReadabilityError, SourceError) as exc:
+        typer.echo(f"codalume: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    _report(findings, output)

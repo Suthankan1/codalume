@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** The Python CLI discovers source files, reports Ruff lint findings, and previews or explicitly applies formatting and safe lint fixes. Readability analysis is planned.
+> **Project status: Early development.** The Python CLI discovers source files, reports Ruff lint and readability findings, and previews or explicitly applies formatting and safe lint fixes.
 
 ## Why Codalume?
 
@@ -99,7 +99,7 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 - [x] Integrate Python formatting through Ruff.
 - [x] Add normalized lint diagnostics and JSON reporting.
 - [x] Add diff previews and explicit writes for formatting and safe lint fixes.
-- [ ] Introduce explainable Python readability checks.
+- [x] Introduce explainable Python readability checks.
 - [ ] Expand language support.
 - [ ] Add richer GitHub Actions and IDE integrations.
 - [ ] Explore optional, review-first AI suggestions.
@@ -192,6 +192,36 @@ own or cannot write are rejected. Replacements retain owner, group, and
 permission bits. Filesystem-specific metadata such as ACLs and extended
 attributes may change. If a later replacement fails, the error reports how
 many files were already updated.
+
+### Review Python readability
+
+```bash
+codalume readability [PATH]
+codalume readability [PATH] --max-function-lines 40 --max-nesting 2 --format json
+```
+
+Readability uses the local Python interpreter's parser and needs no Ruff
+installation. It reads the Python files selected by discovery and reports
+potentially hard-to-read functions without modifying source.
+
+| Code | Finding |
+| --- | --- |
+| `PY001` | A function spans more than 50 lines by default. The span starts at its definition and ends at its final statement, including intervening comments and blank lines. |
+| `PY002` | Control flow nests more than three levels deep by default. Conditionals, loops, context managers, exception handling, and pattern matching count. An `elif` chain stays at one level. Nested functions are measured independently. |
+| `PY000` | The running Python interpreter could not parse the file. Use a Python version that supports the syntax being analyzed. |
+
+Set project defaults in `pyproject.toml`.
+
+```toml
+[tool.codalume.readability]
+max-function-lines = 40
+max-nesting = 2
+```
+
+For a Git working tree, Codalume takes the nearest such settings table
+between the scan directory and the Git root. In an ordinary directory, it
+looks in the selected directory. CLI flags override individual settings.
+Readability uses the same JSON schema and exit statuses as `check`.
 
 ### Run quality checks
 

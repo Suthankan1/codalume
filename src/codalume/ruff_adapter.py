@@ -3,9 +3,9 @@
 import json
 import os
 import subprocess
-from dataclasses import dataclass
 from pathlib import Path
 
+from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import SourceTree, executable
 from codalume.source_edit import SourceChange
 from codalume.source_io import read_snapshot, read_source
@@ -13,18 +13,6 @@ from codalume.source_io import read_snapshot, read_source
 
 class RuffError(Exception):
     """Ruff was unavailable or failed to perform the requested operation."""
-
-
-@dataclass(frozen=True)
-class Diagnostic:
-    path: str
-    line: int
-    column: int
-    end_line: int
-    end_column: int
-    code: str
-    message: str
-    severity: str
 
 
 def require_ruff() -> str:
@@ -166,4 +154,4 @@ def lint(sources: SourceTree) -> list[Diagnostic]:
             "json",
         )
         diagnostics.extend(_normalize(file, result.stdout, result.returncode))
-    return sorted(diagnostics, key=lambda d: (d.path, d.line, d.column, d.code, d.message))
+    return sorted_diagnostics(diagnostics)
