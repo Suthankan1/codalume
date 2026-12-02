@@ -64,6 +64,27 @@ configuration. When pinning a Codalume commit from before `--isolated` was
 introduced, update the pin to use this example.
 [GitHub Actions workflow commands](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 
+### One report for Python and Go
+
+With `gofmt` already on the runner's `PATH`, use this step in the workflow
+above. Pin `CODALUME_REF` to a full commit SHA that includes `audit`.
+
+```yaml
+- name: Audit Python and Go
+  env:
+    CODALUME_REF: REPLACE_WITH_A_FULL_COMMIT_SHA
+  run: >-
+    uvx --no-config
+    --from "codalume-cli @ git+https://github.com/Suthankan1/codalume.git@${CODALUME_REF}"
+    --with ruff==0.17.6
+    codalume audit . --check python --check go --format github
+```
+
+The step produces one stream of annotations with repository-relative paths.
+The plan runs isolated Ruff lint and Go formatting checks. Use its status
+as a gate. Status 1 reports findings and fails the step by default. Status 2
+signals an operational error and emits no partial annotations.
+
 ## VS Code
 
 Put `codalume` and `ruff` on the editor's `PATH`. Add this task to
@@ -118,9 +139,28 @@ expected file and position.
 
 [VS Code tasks and problem matchers](https://code.visualstudio.com/docs/debugtest/tasks)
 
+### Audit a mixed-language workspace
+
+Put `codalume`, `ruff`, and `gofmt` on the editor's `PATH`. Copy the
+[audit task example](examples/vscode-audit-tasks.json) to `.vscode/tasks.json`,
+or copy its task entry into the existing task list. Run **Tasks: Run Task →
+Codalume: Audit Python and Go**. This uses the built-in task runner and
+problem matcher.
+
+The task runs from the workspace root, so the matcher resolves both language
+findings to workspace-relative files. Findings exit 1 and appear in Problems.
+A clean run exits 0. Operational errors exit 2 and appear in the task
+terminal, with no partial findings in Problems.
+
+The example command and matcher were verified with Python and Go findings in
+a disposable Git workspace, including paths with spaces. Live navigation
+for this mixed-language task remains unverified. In the desktop test, the
+editor's process environment could not resolve `codalume` on `PATH`.
+
 ## JSON diagnostics
 
-Use `check --format json` or `readability --format json` to receive a
+Use `check --format json`, `readability --format json`, or
+`audit --format json` to receive a
 versioned report on stdout. The [version 1 JSON example](examples/diagnostics-v1.json)
 shows a parse error and readability warnings. An automated test compares
 the decoded CLI report with this file.
