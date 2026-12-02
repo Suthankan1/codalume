@@ -4,7 +4,7 @@ import os
 import subprocess
 
 from codalume.discovery import Language, SourceTree, executable
-from codalume.source_edit import SourceChange
+from codalume.source_edit import EditProposals, SourceChange
 from codalume.source_io import read_snapshot
 from codalume.tool_process import ToolOutputError, run_tool
 
@@ -67,7 +67,7 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
         env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
     if name == "csharpier":
         env.update(DOTNET_CLI_TELEMETRY_OPTOUT="1")
-    changes = []
+    proposals = EditProposals()
     for file in sources.files_for(language):
         before = read_snapshot(sources.root, file)
         command = [tool, *arguments]
@@ -95,5 +95,5 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
             # CSharpier emits no bytes for ignored or generated files.
             continue
         if before.content != result.stdout:
-            changes.append(SourceChange(file, before, result.stdout))
-    return changes
+            proposals.add(file, before, result.stdout)
+    return proposals.changes

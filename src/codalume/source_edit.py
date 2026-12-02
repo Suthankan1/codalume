@@ -9,6 +9,7 @@ from difflib import diff_bytes, unified_diff
 from pathlib import Path
 
 from codalume.source_io import (
+    MAX_SOURCE_BYTES,
     SourceError,
     SourceSnapshot,
     fingerprint,
@@ -16,12 +17,34 @@ from codalume.source_io import (
     read_snapshot_at,
 )
 
+_MAX_CHANGE_BYTES = 128 * 1024 * 1024
+
 
 @dataclass(frozen=True)
 class SourceChange:
     file: Path
     before: SourceSnapshot
     after: bytes
+
+
+class EditProposals:
+    def __init__(self) -> None:
+        self.changes: list[SourceChange] = []
+        self._retained_bytes = 0
+
+    def add(self, file: Path, before: SourceSnapshot, after: bytes) -> None:
+        if len(after) > MAX_SOURCE_BYTES:
+            limit = MAX_SOURCE_BYTES // (1024 * 1024)
+            raise SourceError(f"Proposed output for {file.as_posix()!r} exceeds {limit} MiB.")
+        retained_bytes = self._retained_bytes + len(before.content) + len(after)
+        if retained_bytes > _MAX_CHANGE_BYTES:
+            limit = _MAX_CHANGE_BYTES // (1024 * 1024)
+            raise SourceError(
+                f"Edit proposals exceed {limit} MiB at {file.as_posix()!r}. "
+                "Select a smaller directory."
+            )
+        self._retained_bytes = retained_bytes
+        self.changes.append(SourceChange(file, before, after))
 
 
 def _diff_path(prefix: bytes, file: Path) -> bytes:

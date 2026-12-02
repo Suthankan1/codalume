@@ -188,6 +188,11 @@ available. `--write` applies changes and returns status 0 on success. All modes
 return status 0 when there are no changes and status 2 if they cannot complete.
 Use `check` for remaining lint findings.
 
+Formatting and fix commands reject proposed output larger than 8 MiB for one
+file or 128 MiB combined across the original and replacement bytes of changed
+files. The command exits with status 2 before printing a partial preview or
+writing source files. Use a smaller directory for a large set of changes.
+
 `format` applies formatting. `fix` applies only Ruff lint fixes the tool
 classifies as safe, and rejects effective settings that promote unsafe
 fixes. Fix safety verification is tested against Ruff 0.17.6.
