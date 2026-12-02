@@ -379,7 +379,15 @@ permissions.
 Each native tool invocation has a 30-second deadline. Codalume checks output
 size during execution and fails with status 2 if a tool emits more than 32 MiB
 on stdout or 1 MiB on stderr. It buffers tool input and output in private local
-temporary files and discards them when the invocation ends.
+temporary files and closes its handles when the invocation ends. Writes between
+size checks can temporarily exceed these limits on disk.
+
+On macOS and Linux, Codalume starts each tool in a new session. If an error
+interrupts a running invocation, Codalume signals its process group and waits
+for the direct child. On Windows it terminates the direct child. Across
+platforms, native tools should finish their helpers and close their output
+handles before exiting. Codalume does not supervise detached processes or
+helpers left running after a normal tool exit.
 
 ## License
 
