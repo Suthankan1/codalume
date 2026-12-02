@@ -27,6 +27,8 @@ def _normalize(
     output: bytes,
     max_parameters: int | None,
     max_function_lines: int | None,
+    max_nesting: int | None,
+    expected_version: int,
     physical_lines: int,
 ) -> Iterator[Diagnostic]:
     try:
@@ -38,12 +40,13 @@ def _normalize(
         )
         if type(version) is not int or not isinstance(functions, list):
             raise ValueError("invalid report")
-        if max_function_lines is not None and version == 1:
+        if 1 <= version < expected_version:
+            option = "--max-nesting" if expected_version == 3 else "--max-function-lines"
             raise ReadabilityError(
-                "Rebuild codalume-go-readability to use --max-function-lines. "
+                f"Rebuild codalume-go-readability to use {option}. "
                 "See the Go readability setup in the README."
             )
-        if version != (2 if max_function_lines is not None else 1):
+        if version != expected_version:
             raise ValueError("unsupported report")
         path = file.as_posix()
         if parse_error is not None:
@@ -79,12 +82,12 @@ def _normalize(
                     f"Function {name!r} declares {count} parameters (limit {max_parameters}).",
                     "warning",
                 )
-            if max_function_lines is not None:
+            if version >= 2:
                 end_line = function["end_line"]
                 if type(end_line) is not int or not line <= end_line <= physical_lines:
                     raise ValueError("invalid function end line")
                 span = end_line - line + 1
-                if span > max_function_lines:
+                if max_function_lines is not None and span > max_function_lines:
                     yield Diagnostic(
                         path,
                         line,
@@ -95,6 +98,22 @@ def _normalize(
                         f"Function {name!r} spans {span} lines (limit {max_function_lines}).",
                         "warning",
                     )
+            if version >= 3:
+                depth = function["nesting"]
+                if type(depth) is not int or depth < 0:
+                    raise ValueError("invalid control-flow nesting")
+                if max_nesting is not None and depth > max_nesting:
+                    yield Diagnostic(
+                        path,
+                        line,
+                        column,
+                        line,
+                        column + 1,
+                        "GO004",
+                        f"Function {name!r} reaches control-flow depth {depth} "
+                        f"(limit {max_nesting}).",
+                        "warning",
+                    )
     except (KeyError, RecursionError, TypeError, ValueError) as exc:
         raise ReadabilityError(
             f"Go helper returned invalid diagnostics for {file.as_posix()!r}."
@@ -102,7 +121,11 @@ def _normalize(
 
 
 def analyze_go(
-    sources: SourceTree, max_parameters: int | None, *, max_function_lines: int | None = None
+    sources: SourceTree,
+    max_parameters: int | None,
+    *,
+    max_function_lines: int | None = None,
+    max_nesting: int | None = None,
 ) -> list[Diagnostic]:
     """Report declaration metrics using source snapshots and a trusted local helper."""
     files = sources.files_for(Language.go)
@@ -114,8 +137,13 @@ def analyze_go(
             f"Put {GO_READABILITY_EXECUTABLE} on PATH. See the Go readability setup in the README."
         )
     command = [tool]
-    if max_function_lines is not None:
+    expected_version = 1
+    if max_nesting is not None:
+        command.append("--nesting")
+        expected_version = 3
+    elif max_function_lines is not None:
         command.append("--function-span")
+        expected_version = 2
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GO")}
 
     def findings() -> Iterator[Diagnostic]:
@@ -128,12 +156,23 @@ def analyze_go(
             except (ToolOutputError, OSError, ValueError) as exc:
                 raise ReadabilityError(f"Go helper failed on {file.as_posix()!r}: {exc}") from exc
             if result.returncode:
-                raise ReadabilityError(
-                    f"Go helper failed on {file.as_posix()!r} (exit {result.returncode})."
+                upgrade = (
+                    " Use a helper built from current Codalume sources."
+                    if expected_version > 1
+                    else ""
                 )
-            physical_lines = content.count(b"\n") + 1 if max_function_lines is not None else 0
+                raise ReadabilityError(
+                    f"Go helper failed on {file.as_posix()!r} (exit {result.returncode}).{upgrade}"
+                )
+            physical_lines = content.count(b"\n") + 1 if expected_version >= 2 else 0
             yield from _normalize(
-                file, result.stdout, max_parameters, max_function_lines, physical_lines
+                file,
+                result.stdout,
+                max_parameters,
+                max_function_lines,
+                max_nesting,
+                expected_version,
+                physical_lines,
             )
 
     return sorted_diagnostics(findings())

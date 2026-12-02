@@ -38,15 +38,15 @@ runner = CliRunner()
         param("fix", ["--diff", "--write"], "Choose one of --diff and --write", id="fix-conflict"),
         param(
             "readability",
-            ["--language=go", "--max-nesting=1"],
+            ["--language=go"],
             "requires an explicit --max-parameters",
             id="readability-go-missing-limit",
         ),
         param(
             "readability",
-            ["--language=go", "--max-parameters=1", "--max-nesting=1"],
-            "does not support --max-nesting",
-            id="readability-go-nesting",
+            ["--language=go", "--max-nesting=-1"],
+            "Invalid value",
+            id="readability-go-negative-nesting",
         ),
     ],
 )
@@ -71,6 +71,7 @@ def test_invalid_options_are_rejected_before_discovery(
         param("fix", ["--isolated", "--diff"], id="fix-python"),
         param("readability", ["--language=go", "--max-parameters=1"], id="readability-go"),
         param("readability", ["--language=go", "--max-function-lines=1"], id="readability-go-span"),
+        param("readability", ["--language=go", "--max-nesting=0"], id="readability-go-nesting"),
     ],
 )
 def test_supported_options_run_in_empty_scopes(

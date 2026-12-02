@@ -30,7 +30,7 @@ def arguments(root: Path, limit: int = 1) -> list[str]:
     ("options", "message"),
     [
         ([], "requires an explicit --max-parameters"),
-        (["--max-parameters=1", "--max-nesting=2"], "does not support --max-nesting"),
+        (["--max-nesting=-1"], "Invalid value"),
     ],
 )
 def test_go_readability_reports_threshold_errors(tmp_path, options, message):
@@ -175,6 +175,68 @@ def test_go_span_rejects_incompatible_and_invalid_helper_output(
     result = runner.invoke(
         app,
         ["readability", str(tmp_path), "--language=go", "--max-function-lines=1", "--format=json"],
+    )
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert error in result.stderr
+
+
+@requires_helper
+def test_go_nesting_preserves_independent_thresholds(tmp_path: Path) -> None:
+    source = tmp_path / "nested.go"
+    original = (
+        b"package demo\n//line mapped.go:900\nfunc Visit(a, b int) {\n for { if true {} }\n}\n"
+    )
+    source.write_bytes(original)
+    command = ["readability", str(tmp_path), "--language=go", "--format=json"]
+
+    result = runner.invoke(
+        app, [*command, "--max-nesting=1", "--max-parameters=1", "--max-function-lines=2"]
+    )
+    assert result.exit_code == 1, result.stderr
+    findings = json.loads(result.stdout)["diagnostics"]
+    assert [row["code"] for row in findings] == ["GO002", "GO003", "GO004"]
+    assert all((row["line"], row["column"]) == (3, 1) for row in findings)
+    assert findings[-1]["message"] == "Function 'Visit' reaches control-flow depth 2 (limit 1)."
+
+    clean = runner.invoke(app, [*command, "--max-nesting=2"])
+    assert clean.exit_code == 0, clean.stderr
+    assert json.loads(clean.stdout)["diagnostics"] == []
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("version", "depth", "error"),
+    [
+        (1, 1, "Rebuild codalume-go-readability"),
+        (2, 1, "Rebuild codalume-go-readability"),
+        (3, None, "invalid diagnostics"),
+        (3, -1, "invalid diagnostics"),
+        (3, False, "invalid diagnostics"),
+    ],
+)
+def test_go_nesting_validates_helper_response(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: int, depth: object, error: str
+) -> None:
+    (tmp_path / "example.go").write_bytes(b"package demo\nfunc Example() {}\n")
+    monkeypatch.setattr(go_readability, "executable", lambda _: "helper")
+    item = {
+        "name": "Example",
+        "line": 2,
+        "column": 1,
+        "parameters": 0,
+        "end_line": 2,
+        "nesting": depth,
+    }
+    report = {"schema_version": version, "functions": [item], "parse_error": None}
+
+    def tool(command, **kwargs):
+        assert command == ["helper", "--nesting"]
+        return subprocess.CompletedProcess(command, 0, json.dumps(report).encode())
+
+    monkeypatch.setattr(go_readability, "run_tool", tool)
+    result = runner.invoke(
+        app, ["readability", str(tmp_path), "--language=go", "--max-nesting=0", "--format=json"]
     )
     assert result.exit_code == 2
     assert result.stdout == ""

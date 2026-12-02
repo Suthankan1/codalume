@@ -439,6 +439,7 @@ export PATH="$go_helper_dir:$PATH"
 ```bash
 codalume readability [PATH] --language go --max-parameters 6 --format json
 codalume readability [PATH] --language go --max-function-lines 40 --format json
+codalume readability [PATH] --language go --max-nesting 3 --format json
 ```
 
 On Windows, name the helper `codalume-go-readability.exe`. The helper
@@ -455,11 +456,21 @@ within that range count. The rule covers functions and methods, including
 declarations without a body. It does not report anonymous function literals
 separately. It reports declarations strictly above the selected limit.
 
-Go requires an explicit `--max-parameters`, `--max-function-lines`, or both.
-The Python readability table applies to Python. An existing v1 helper still
-works for parameter counts. Rebuild the helper from a current checkout to
-request function spans. Text, JSON, GitHub output, and exit statuses follow
-the same reporting contract as other checks.
+A `GO004` warning reports the maximum Go control-flow nesting above the
+selected limit. Each `if`, `for` (including range loops), `switch` (including
+type switches), and `select` adds one level. An `else if` remains at the same
+depth as its preceding `if`. An `else`, case clause, or plain block adds no
+level. Function literals form a boundary and do not contribute to the
+enclosing declaration's depth. For example, a `for` in a `select` case has
+depth 2. This metric tracks enclosing control flow at each point in a Go
+declaration.
+
+Go requires an explicit `--max-parameters`, `--max-function-lines`, or
+`--max-nesting`. The thresholds can be combined. The Python readability
+table applies to Python. Existing v1 helpers support parameter counts
+and v2 helpers support parameter counts and spans. Rebuild the helper
+from a current checkout to request nesting. Text, JSON, GitHub output,
+and exit statuses follow the same reporting contract as other checks.
 
 ### Audit a mixed-language directory
 
