@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** Codalume discovers Python, Go, Java, JavaScript, and TypeScript sources. It provides formatting for those languages and Python lint, safe fixes, and readability checks.
+> **Project status: Early development.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, and Terraform sources. Python also has lint checks, safe fixes, and readability analysis.
 
 ## Why Codalume?
 
@@ -47,7 +47,7 @@ The initial implementation will focus on a small, well-tested set of integration
 | Available | Go | gofmt formatting |
 | Available | JavaScript / TypeScript | Biome formatting |
 | Later | C# | dotnet format and .NET analyzers |
-| Later | Terraform | terraform fmt and TFLint |
+| Available | Terraform | terraform fmt |
 
 The exact integrations and supported versions will be documented as they are implemented. Codalume will respect project-specific tool configuration wherever possible.
 
@@ -138,8 +138,8 @@ uv run --locked codalume check src --format json
 directory sets the scan boundary, including when it is a subdirectory of a Git
 working tree. It prints the language and relative path separated by a tab. It recognizes
 Python (`.py`, `.pyi`), Go (`.go`), Java (`.java`), JavaScript
-(`.js`, `.jsx`, `.cjs`, `.mjs`), and TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`).
-The output is sorted by path. Paths containing control characters
+(`.js`, `.jsx`, `.cjs`, `.mjs`), TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`), and Terraform
+(`.tf`, `.tfvars`). The output is sorted by path. Paths containing control characters
 are JSON-quoted. An empty result is a successful scan. Invalid paths and
 discovery errors exit with status 2.
 
@@ -148,7 +148,7 @@ unignored untracked files, including Git's nested ignore rules, repository
 excludes, and global excludes. Ordinary directories use the same file-type
 and generated-directory filters. Git ignore rules apply in working trees.
 Discovery skips nested repositories, symlinks, and directories such as
-`.venv`, `node_modules`, `vendor`, `build`, `dist`, and Maven's `target`. Scans read local
+`.venv`, `node_modules`, `vendor`, `build`, `dist`, Maven's `target`, and Terraform's `.terraform`. Scans read local
 filesystem metadata and leave source files untouched.
 
 ### Check Python code
@@ -236,6 +236,19 @@ on `PATH` as `biome` (or `biome.exe` on Windows). Codalume passes the
 source snapshot and its existing filename to Biome. This lets Biome select
 native formatter settings and exclusions while Codalume controls writes.
 Choose either JavaScript or TypeScript for each run.
+
+### Format Terraform configuration
+
+```bash
+codalume format [PATH] --language terraform --diff
+codalume format [PATH] --language terraform --write
+```
+
+Put [Terraform](https://developer.hashicorp.com/terraform/cli/commands/fmt) on
+`PATH`. Codalume sends `.tf` and `.tfvars` snapshots to `terraform fmt`
+through stdin. The formatter uses the installed Terraform version's style and
+needs no initialization or provider installation. Codalume's normal discovery
+excludes apply, including downloaded modules under `.terraform`.
 
 ### Review Python readability
 

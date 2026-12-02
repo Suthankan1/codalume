@@ -80,6 +80,18 @@ jobs:
             | sha256sum --check --strict
           chmod u+x "$formatter"
 
+      - name: Set up Terraform test executable
+        if: runner.os == 'Linux'
+        run: |
+          formatter_dir="$RUNNER_TEMP/codalume-test-tools"
+          archive="$RUNNER_TEMP/terraform_1.16.3_linux_amd64.zip"
+          curl --fail --silent --show-error --location --output "$archive" \
+            https://releases.hashicorp.com/terraform/1.16.3/terraform_1.16.3_linux_amd64.zip
+          printf '%s  %s\n' 093b6ae9a2228af5029c41606bc96eb583553528aad1bfe7e0b4d62fc91e25d8 "$archive" \
+            | sha256sum --check --strict
+          unzip -q "$archive" terraform -d "$formatter_dir"
+          chmod u+x "$formatter_dir/terraform"
+
       - name: Run tests
         run: uv run --locked pytest
 

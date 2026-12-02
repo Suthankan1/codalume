@@ -13,6 +13,7 @@ COMMANDS = {
     Language.go: ("gofmt",),
     Language.javascript: _BIOME,
     Language.typescript: _BIOME,
+    Language.terraform: ("terraform", "fmt", "-no-color", "-write=false", "-"),
     Language.java: (
         "google-java-format",
         "--cleanup=false",
@@ -41,8 +42,11 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
     env = {
         key: value
         for key, value in os.environ.items()
-        if key.upper() not in JAVA_STARTUP_ENV and not key.upper().startswith(("GO", "BIOME_"))
+        if key.upper() not in JAVA_STARTUP_ENV
+        and not key.upper().startswith(("GO", "BIOME_", "TF_"))
     }
+    if name == "terraform":
+        env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
     changes = []
     for file in sources.files_for(language):
         before = read_snapshot(sources.root, file)
@@ -64,7 +68,9 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
         except (OSError, ValueError) as exc:
             raise ExternalFormatError(f"Could not run {name}: {exc}") from exc
         if result.returncode:
-            detail = result.stderr.decode("utf-8", errors="replace").partition("\n")[0][:300]
+            detail = (
+                result.stderr.decode("utf-8", errors="replace").strip().partition("\n")[0][:300]
+            )
             raise ExternalFormatError(f"{name} failed on {file.as_posix()!r}: {detail!r}")
         if before.content != result.stdout:
             changes.append(SourceChange(file, before, result.stdout))
