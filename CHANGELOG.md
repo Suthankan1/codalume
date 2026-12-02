@@ -5,6 +5,7 @@
 - Add a read-only `codalume audit` command for explicit mixed-language checks.
 - Add a versioned JSON tool inventory with `codalume doctor --format json`.
 - Add `codalume doctor` to report local tool availability and guarded write support.
+- Include Git discovery availability in the doctor inventory.
 - Reduce snapshot memory retained by external formatting checks.
 - Add opt-in Go parameter-count readability with a local helper.
 - Add opt-in Go function-span readability with the local helper.

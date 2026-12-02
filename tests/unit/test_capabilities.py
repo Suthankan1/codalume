@@ -63,4 +63,5 @@ def test_availability_only_resolves_absolute_path_entries(
         "biome": True,
         "terraform": False,
         "csharpier": False,
+        "git": False,
     }
