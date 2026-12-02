@@ -1,0 +1,90 @@
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from codalume import ruff_adapter
+from codalume.cli import app
+from codalume.source_io import SourceError, read_source
+
+runner = CliRunner()
+
+
+def put(root: Path, name: str, content: str) -> Path:
+    file = root / name
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(content, encoding="utf-8")
+    return file
+
+
+def test_json_findings_are_relative_sorted_and_read_only(tmp_path, monkeypatch) -> None:
+    put(tmp_path, "ruff.toml", 'fix = true\nfix-only = true\nexclude = ["skip.py"]\n')
+    first = put(tmp_path, "a/first.py", "import os\n")
+    last = put(tmp_path, "z.py", "import sys\n")
+    put(tmp_path, "skip.py", "import pathlib\n")
+    outside = tmp_path.parent / f"{tmp_path.name}-ruff-output"
+    monkeypatch.setenv("RUFF_OUTPUT_FILE", str(outside))
+    monkeypatch.setenv("RUFF_CACHE_DIR", str(tmp_path / "user-cache"))
+
+    result = runner.invoke(app, ["check", str(tmp_path), "--format", "json"])
+    assert result.exit_code == 1
+    assert result.stderr == ""
+    report = json.loads(result.stdout)
+    assert report["schema_version"] == 1
+    assert [item["path"] for item in report["diagnostics"]] == ["a/first.py", "z.py"]
+    assert report["diagnostics"][0] == {
+        "path": "a/first.py",
+        "line": 1,
+        "column": 8,
+        "end_line": 1,
+        "end_column": 10,
+        "code": "F401",
+        "message": "`os` imported but unused",
+        "severity": "error",
+    }
+    assert first.read_bytes() == b"import os\n"
+    assert last.read_bytes() == b"import sys\n"
+    assert not outside.exists()
+    assert not (tmp_path / "user-cache").exists()
+    assert not (tmp_path / ".ruff_cache").exists()
+
+
+def test_check_uses_nested_configuration(tmp_path: Path) -> None:
+    put(tmp_path, "ruff.toml", '[lint]\nselect = ["F"]\n')
+    put(tmp_path, "inner/ruff.toml", '[lint]\nignore = ["F401"]\n')
+    put(tmp_path, "inner/file.py", "import os\n")
+    result = runner.invoke(app, ["check", str(tmp_path), "--format=json"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == {"schema_version": 1, "diagnostics": []}
+
+
+def test_check_reports_invalid_config_without_json_stdout(tmp_path: Path) -> None:
+    put(tmp_path, "ruff.toml", "invalid = [")
+    put(tmp_path, "file.py", "import os\n")
+    result = runner.invoke(app, ["check", str(tmp_path), "--format=json"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "Ruff failed" in result.stderr
+
+
+def test_check_reports_missing_ruff(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ruff_adapter, "executable", lambda _: None)
+    result = runner.invoke(app, ["check", str(tmp_path)])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "Ruff is required" in result.stderr
+
+
+def test_source_rejects_replaced_links_and_escape(tmp_path: Path) -> None:
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = put(tmp_path, "outside/data.py", "private = True\n")
+    try:
+        (root / "linked.py").symlink_to(outside)
+        (root / "parent").symlink_to(outside.parent, target_is_directory=True)
+    except (NotImplementedError, OSError):
+        pytest.skip("symbolic links are unavailable")
+    for name in ("linked.py", "parent/data.py", "../outside/data.py"):
+        with pytest.raises(SourceError):
+            read_source(root.resolve(), Path(name))

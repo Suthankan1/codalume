@@ -8,7 +8,7 @@ Codalume is an open-source, local-first, language-independent code readability a
 
 The product direction is a Python modular monolith with a CLI-first interface. The intended core integrates established language-specific formatters and linters, adds explainable repository-aware readability analysis, and provides safe, reviewable changes.
 
-**Current status:** The Typer CLI supports help, version, and read-only Python source discovery via `scan [PATH]`. Formatter/linter adapters for user projects and readability analysis are planned. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
+**Current status:** The Typer CLI supports help, version, read-only Python source discovery via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json]`. Formatting and readability analysis are planned. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
 
 ## 2. Core engineering principles
 
@@ -49,7 +49,7 @@ Likely responsibilities as the product develops include:
 
 Keep language-specific tools behind narrow adapters. The core should not need to understand every formatter's unique output format or command-line options.
 
-Initial language rollout is planned to begin with Python and Ruff, then Java and Go, followed by other languages as the implementation and tests justify them. Ruff currently checks Codalume's own source. The public `scan` command discovers Python files.
+Initial language rollout is planned to begin with Python and Ruff, then Java and Go, followed by other languages as the implementation and tests justify them. The Ruff adapter uses native configuration and passes source through stdin with fixes and caching disabled. Keep JSON diagnostics stable within their schema version.
 
 ## 4. Code quality and implementation practices
 

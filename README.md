@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** The CLI can discover Python source files in an ordinary directory or a Git working tree. Formatter integration and readability analysis are planned.
+> **Project status: Early development.** The CLI discovers Python source files in ordinary directories and Git working trees and reports Ruff lint findings. Formatting and readability analysis are planned.
 
 ## Why Codalume?
 
@@ -95,8 +95,9 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 - [x] Establish repository, packaging, documentation, and initial continuous integration foundations.
 - [x] Implement the initial CLI and version/help commands.
 - [x] Add repository and Python source-file discovery.
-- [ ] Integrate Python formatting and lint checks through Ruff.
-- [ ] Add normalized diagnostics and JSON reporting.
+- [x] Integrate read-only Python lint checks through Ruff.
+- [ ] Integrate Python formatting through Ruff.
+- [x] Add normalized lint diagnostics and JSON reporting.
 - [ ] Add a safe diff and explicit write workflow.
 - [ ] Introduce explainable Python readability checks.
 - [ ] Expand language support.
@@ -128,6 +129,7 @@ The committed `uv.lock` gives contributors and CI the same dependency resolution
 uv run --locked codalume --version
 uv run --locked codalume --help
 uv run --locked codalume scan .
+uv run --locked codalume check src --format json
 ```
 
 ### Scan source files
@@ -146,6 +148,21 @@ and generated-directory filters. Git ignore rules apply in working trees.
 Discovery skips nested repositories, symlinks, and directories such as
 `.venv`, `node_modules`, `vendor`, `build`, and `dist`. Scans read local
 filesystem metadata and leave source files untouched.
+
+### Check Python code
+
+`codalume check [PATH] [--format text|json]` lints the Python files selected by
+discovery. Put Ruff on `PATH`. Development and CI install Ruff 0.17.6 from
+the lockfile. Ruff applies native configuration and exclusions, including
+nested settings and per-file ignores. Codalume passes source through stdin,
+disables fixes and the Ruff cache, and leaves project files untouched.
+
+The command exits with status 0 for a clean check, 1 for lint findings, or 2
+if it cannot complete. JSON output has `schema_version: 1` and a
+`diagnostics` array. Each diagnostic has a scope-relative `path`, 1-based
+`line`, `column`, `end_line`, and `end_column`, plus `code`, `message`,
+and `severity`. On status 2 the command prints the error to stderr and
+leaves stdout empty.
 
 ### Run quality checks
 
