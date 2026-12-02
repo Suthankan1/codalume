@@ -40,6 +40,15 @@ dev = [
     "ruff>=0.6",
 ]
 
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "setup.py" },
+    { file = "setup.cfg" },
+    { dir = "src" },
+    { file = "src/codalume/__init__.py" },
+]
+
 [tool.hatch.version]
 path = "src/codalume/__init__.py"
 
