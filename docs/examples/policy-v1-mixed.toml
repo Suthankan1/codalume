@@ -1,0 +1,11 @@
+version = 1
+
+[[checks]]
+language = "python"
+
+[[checks]]
+language = "go"
+
+[[checks]]
+language = "javascript"
+mode = "isolated-lint"
