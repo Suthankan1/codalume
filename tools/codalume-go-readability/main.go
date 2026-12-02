@@ -21,6 +21,7 @@ type function struct {
 	Column     int    `json:"column"`
 	Parameters int    `json:"parameters"`
 	EndLine    int    `json:"end_line,omitempty"`
+	Nesting    *int   `json:"nesting,omitempty"`
 }
 
 type parseFinding struct {
@@ -53,11 +54,30 @@ func parseFailure(files *token.FileSet, err error) (*parseFinding, error) {
 	return &parseFinding{position.Line, position.Column, parsed[0].Msg}, nil
 }
 
-func inspect(source []byte, includeSpan bool) (report, error) {
-	result := report{SchemaVersion: 1, Functions: make([]function, 0)}
-	if includeSpan {
-		result.SchemaVersion = 2
+type nestingVisitor struct {
+	depth  int
+	peak   *int
+	elseIf *ast.IfStmt
+}
+
+func (v nestingVisitor) Visit(node ast.Node) ast.Visitor {
+	switch node := node.(type) {
+	case nil, *ast.FuncLit:
+		return nil
+	case *ast.IfStmt:
+		if node != v.elseIf {
+			v.depth++
+		}
+		v.elseIf, _ = node.Else.(*ast.IfStmt)
+	case *ast.ForStmt, *ast.RangeStmt, *ast.SwitchStmt, *ast.TypeSwitchStmt, *ast.SelectStmt:
+		v.depth++
 	}
+	*v.peak = max(*v.peak, v.depth)
+	return v
+}
+
+func inspect(source []byte, version int) (report, error) {
+	result := report{SchemaVersion: version, Functions: make([]function, 0)}
 	files := token.NewFileSet()
 	syntax, err := parser.ParseFile(files, "stdin.go", source, parser.SkipObjectResolution)
 	if err != nil {
@@ -80,8 +100,15 @@ func inspect(source []byte, includeSpan bool) (report, error) {
 			Column:     position.Column,
 			Parameters: count,
 		}
-		if includeSpan {
+		if version >= 2 {
 			measured.EndLine = files.PositionFor(declared.End()-1, false).Line
+		}
+		if version >= 3 {
+			peak := 0
+			if declared.Body != nil {
+				ast.Walk(nestingVisitor{peak: &peak}, declared.Body)
+			}
+			measured.Nesting = &peak
 		}
 		result.Functions = append(result.Functions, measured)
 	}
@@ -89,20 +116,23 @@ func inspect(source []byte, includeSpan bool) (report, error) {
 }
 
 func main() {
-	includeSpan := false
-	if len(os.Args) > 1 {
-		if len(os.Args) != 2 || os.Args[1] != "--function-span" {
-			fmt.Fprintln(os.Stderr, "Expected no arguments or --function-span.")
-			os.Exit(2)
-		}
-		includeSpan = true
+	version := 1
+	switch {
+	case len(os.Args) == 1:
+	case len(os.Args) == 2 && os.Args[1] == "--function-span":
+		version = 2
+	case len(os.Args) == 2 && os.Args[1] == "--nesting":
+		version = 3
+	default:
+		fmt.Fprintln(os.Stderr, "Expected no arguments, --function-span, or --nesting.")
+		os.Exit(2)
 	}
 	source, err := io.ReadAll(io.LimitReader(os.Stdin, maxSourceBytes+1))
 	if err != nil || len(source) > maxSourceBytes {
 		fmt.Fprintln(os.Stderr, "Could not read a Go snapshot within 8 MiB.")
 		os.Exit(2)
 	}
-	result, err := inspect(source, includeSpan)
+	result, err := inspect(source, version)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
