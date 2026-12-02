@@ -58,7 +58,7 @@ uv run --locked codalume format src
 uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 ```
 
-Use Git on `PATH` to run the working-tree discovery tests.
+Use Git on `PATH` to run the working-tree discovery tests. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS.
 
 ## Before making a substantial change
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from codalume import cli
 from codalume.cli import app
 from codalume.discovery import discover
 from codalume.ruff_adapter import propose_changes
@@ -136,3 +137,13 @@ def test_edit_modes_are_mutually_exclusive(tmp_path: Path) -> None:
     result = runner.invoke(app, ["format", str(tmp_path), "--diff", "--write"])
     assert result.exit_code == 2
     assert "Choose one" in result.stderr
+
+
+def test_write_reports_platform_limit_before_any_source_change(tmp_path: Path, monkeypatch) -> None:
+    file = tmp_path / "file.py"
+    file.write_bytes(b"x=1\n")
+    monkeypatch.setattr(cli, "supports_write", lambda: False)
+    result = runner.invoke(app, ["format", str(tmp_path), "--write"])
+    assert result.exit_code == 2
+    assert "directory-descriptor support" in result.stderr
+    assert file.read_bytes() == b"x=1\n"
