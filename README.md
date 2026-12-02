@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** The CLI discovers Python source files in ordinary directories and Git working trees and reports Ruff lint findings. Formatting and readability analysis are planned.
+> **Project status: Early development.** The Python CLI discovers source files, reports Ruff lint findings, and previews or explicitly applies formatting and safe lint fixes. Readability analysis is planned.
 
 ## Why Codalume?
 
@@ -96,9 +96,9 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 - [x] Implement the initial CLI and version/help commands.
 - [x] Add repository and Python source-file discovery.
 - [x] Integrate read-only Python lint checks through Ruff.
-- [ ] Integrate Python formatting through Ruff.
+- [x] Integrate Python formatting through Ruff.
 - [x] Add normalized lint diagnostics and JSON reporting.
-- [ ] Add a safe diff and explicit write workflow.
+- [x] Add diff previews and explicit writes for formatting and safe lint fixes.
 - [ ] Introduce explainable Python readability checks.
 - [ ] Expand language support.
 - [ ] Add richer GitHub Actions and IDE integrations.
@@ -163,6 +163,35 @@ if it cannot complete. JSON output has `schema_version: 1` and a
 `line`, `column`, `end_line`, and `end_column`, plus `code`, `message`,
 and `severity`. On status 2 the command prints the error to stderr and
 leaves stdout empty.
+
+### Format or fix Python code
+
+```bash
+codalume format [PATH]
+codalume format [PATH] --diff
+codalume format [PATH] --write
+codalume fix [PATH] --diff
+codalume fix [PATH] --write
+```
+
+Both commands use the same discovery scope and native Ruff configuration as
+`check`. With no flags, they list files that would change. `--diff` prints a
+unified diff. Both modes are read-only and return status 1 if changes are
+available. `--write` applies changes and returns status 0 on success. All modes
+return status 0 when there are no changes and status 2 if they cannot complete.
+Use `check` for remaining lint findings.
+
+`format` applies formatting. `fix` applies only Ruff lint fixes the tool
+classifies as safe, and rejects effective settings that promote unsafe
+fixes. Fix safety verification is tested against Ruff 0.17.6.
+
+The write mode is supported on macOS and Linux. It preflights all changed
+files and checks for stale content before replacing individual files atomically.
+Symlinks, files with multiple hard links, and files the current user does not
+own or cannot write are rejected. Replacements retain owner, group, and
+permission bits. Filesystem-specific metadata such as ACLs and extended
+attributes may change. If a later replacement fails, the error reports how
+many files were already updated.
 
 ### Run quality checks
 

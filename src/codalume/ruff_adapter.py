@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from codalume.discovery import SourceTree, executable
-from codalume.source_io import read_source
+from codalume.source_edit import SourceChange
+from codalume.source_io import read_snapshot, read_source
 
 
 class RuffError(Exception):
@@ -33,24 +34,14 @@ def require_ruff() -> str:
     return tool
 
 
-def run_ruff(
-    tool: str, root: Path, file: Path, content: bytes, *arguments: str
+def _run(
+    tool: str, root: Path, file: Path, *arguments: str, content: bytes | None = None
 ) -> subprocess.CompletedProcess[bytes]:
     # Ruff has environment settings for an output file and a cache directory.
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("RUFF_")}
     try:
         result = subprocess.run(
-            [
-                tool,
-                *arguments,
-                "--color",
-                "never",
-                "--no-cache",
-                "--force-exclude",
-                "--stdin-filename",
-                str(root / file),
-                "-",
-            ],
+            [tool, *arguments, "--color", "never", "--no-cache"],
             input=content,
             cwd=root,
             env=env,
@@ -69,6 +60,62 @@ def run_ruff(
             f"Ruff failed on {file.as_posix()!r} (exit {result.returncode}): {detail!r}"
         )
     return result
+
+
+def run_ruff(
+    tool: str, root: Path, file: Path, content: bytes, *arguments: str
+) -> subprocess.CompletedProcess[bytes]:
+    return _run(
+        tool,
+        root,
+        file,
+        *arguments,
+        "--force-exclude",
+        "--stdin-filename",
+        str(root / file),
+        "-",
+        content=content,
+    )
+
+
+def _verify_fix_safety(tool: str, root: Path, file: Path) -> None:
+    result = _run(
+        tool, root, file, "check", "--show-settings", "--no-force-exclude", str(root / file)
+    )
+    if b"linter.safety_table.forced_safe = []" not in result.stdout.splitlines():
+        raise RuffError(
+            f"Could not verify default Ruff fix safety for {file.as_posix()!r}. "
+            "Use Ruff 0.17.6 and remove any lint.extend-safe-fixes settings in scope."
+        )
+
+
+def propose_changes(sources: SourceTree, *, lint_fixes: bool) -> list[SourceChange]:
+    tool = require_ruff()
+    changes = []
+    for file in sources.python_files:
+        before = read_snapshot(sources.root, file)
+        if lint_fixes:
+            _verify_fix_safety(tool, sources.root, file)
+            result = run_ruff(
+                tool,
+                sources.root,
+                file,
+                before.content,
+                "check",
+                "--fix",
+                "--fix-only",
+                "--no-unsafe-fixes",
+                "--no-show-fixes",
+            )
+        else:
+            result = run_ruff(tool, sources.root, file, before.content, "format")
+        if result.returncode:
+            raise RuffError(f"Ruff could not propose changes for {file.as_posix()!r}.")
+        if result.stdout != before.content:
+            if lint_fixes:
+                _verify_fix_safety(tool, sources.root, file)
+            changes.append(SourceChange(file, before, result.stdout))
+    return changes
 
 
 def _location(item: object) -> tuple[int, int]:

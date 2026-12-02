@@ -8,7 +8,8 @@ import typer
 
 from codalume import __version__
 from codalume.discovery import DiscoveryError, SourceTree, discover
-from codalume.ruff_adapter import RuffError, lint
+from codalume.ruff_adapter import RuffError, lint, propose_changes
+from codalume.source_edit import apply_changes, supports_write, unified_patch
 from codalume.source_io import SourceError
 
 app = typer.Typer(
@@ -90,3 +91,65 @@ def check(
             typer.echo("No lint findings.")
     if findings:
         raise typer.Exit(1)
+
+
+DirectoryArgument = Annotated[Path, typer.Argument(help="Directory to analyze.")]
+DiffOption = Annotated[bool, typer.Option("--diff", help="Show a unified diff.")]
+WriteOption = Annotated[bool, typer.Option("--write", help="Apply proposed changes.")]
+
+
+def _edit(path: Path, *, diff: bool, write: bool, lint_fixes: bool) -> None:
+    if diff and write:
+        typer.echo("codalume: Choose one of --diff and --write.", err=True)
+        raise typer.Exit(2)
+    try:
+        if write and not supports_write():
+            raise SourceError(
+                "Writing changes requires a platform with directory-descriptor support."
+            )
+        sources = _sources(path)
+        changes = propose_changes(sources, lint_fixes=lint_fixes)
+        if write:
+            apply_changes(sources.root, changes)
+    except (RuffError, SourceError) as exc:
+        typer.echo(f"codalume: {exc}", err=True)
+        raise typer.Exit(2) from exc
+
+    if diff:
+        output = typer.get_binary_stream("stdout")
+        for change in changes:
+            for line in unified_patch(change):
+                if output.isatty():
+                    line = "".join(
+                        char if char.isprintable() or char in "\t\n" else "?"
+                        for char in line.decode("utf-8", errors="replace")
+                    ).encode("utf-8")
+                output.write(line)
+        output.flush()
+    elif write:
+        noun = "file" if len(changes) == 1 else "files"
+        typer.echo(f"Updated {len(changes)} {noun}.")
+    else:
+        for change in changes:
+            typer.echo(f"Would change {_display(change.file.as_posix())}")
+        if not changes:
+            typer.echo("No changes needed.")
+
+    if changes and not write:
+        raise typer.Exit(1)
+
+
+@app.command("format")
+def format_sources(
+    path: DirectoryArgument = Path("."), diff: DiffOption = False, write: WriteOption = False
+) -> None:
+    """Check Python formatting or explicitly preview or write changes."""
+    _edit(path, diff=diff, write=write, lint_fixes=False)
+
+
+@app.command()
+def fix(
+    path: DirectoryArgument = Path("."), diff: DiffOption = False, write: WriteOption = False
+) -> None:
+    """Check for Ruff's safe lint fixes or explicitly preview or write them."""
+    _edit(path, diff=diff, write=write, lint_fixes=True)
