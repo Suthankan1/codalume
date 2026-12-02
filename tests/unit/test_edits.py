@@ -191,7 +191,7 @@ def test_isolated_format_uses_ruff_default_style(tmp_path: Path) -> None:
 def test_isolated_format_reports_unsupported_language(tmp_path: Path) -> None:
     result = runner.invoke(app, ["format", str(tmp_path), "--isolated", "--language=go"])
     assert result.exit_code == 2
-    assert "--isolated is only available for Python" in result.stderr
+    assert "--isolated is only available for Python, JavaScript, and TypeScript" in result.stderr
 
 
 def test_edit_modes_are_mutually_exclusive(tmp_path: Path) -> None:

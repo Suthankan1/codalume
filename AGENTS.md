@@ -107,6 +107,7 @@ Codalume will inspect developer repositories, which may contain private source c
 - Use the shared tool runner to enforce the deadline and capture limits. Tool input and output are staged in private temporary files outside the project by default.
 - Capture and report useful tool errors without leaking secrets or dumping unrelated source code.
 - Do not execute repository scripts, hooks, or configuration code merely because a repository was scanned.
+- Keep Biome's isolated format mode outside the repository and supply only minimal built-in configuration and a filename with the source extension.
 
 ## 8. Privacy and AI-assisted changes
 

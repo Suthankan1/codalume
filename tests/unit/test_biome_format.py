@@ -85,3 +85,32 @@ def test_biome_errors_report_the_selected_file(tmp_path: Path) -> None:
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "biome failed on 'broken.ts'" in result.stderr
+
+
+@requires_biome
+@pytest.mark.parametrize(
+    ("language", "name", "original", "expected"),
+    [
+        ("javascript", "app.js", b"const name='value'\n", '+const name = "value";'),
+        ("typescript", "app.ts", b"const name:string='value'\n", '+const name: string = "value";'),
+    ],
+)
+def test_isolated_biome_uses_defaults_with_invalid_project_config(
+    tmp_path: Path, language: str, name: str, original: bytes, expected: str
+) -> None:
+    (tmp_path / "biome.json").write_text("{invalid", encoding="utf-8")
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    source = nested / name
+    source.write_bytes(original)
+
+    native = runner.invoke(app, ["format", str(tmp_path), f"--language={language}", "--diff"])
+    isolated = runner.invoke(
+        app, ["format", str(tmp_path), f"--language={language}", "--isolated", "--diff"]
+    )
+
+    assert native.exit_code == 2
+    assert isolated.exit_code == 1
+    assert f"+++ b/nested/{name}" in isolated.stdout
+    assert expected in isolated.stdout
+    assert source.read_bytes() == original
