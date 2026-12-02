@@ -64,8 +64,17 @@ def _sources(path: Path) -> SourceTree:
         raise typer.Exit(2) from exc
 
 
+class DoctorFormat(StrEnum):
+    text = "text"
+    json = "json"
+
+
 @app.command()
-def doctor() -> None:
+def doctor(
+    output: Annotated[
+        DoctorFormat, typer.Option("--format", help="Tool inventory output format.")
+    ] = DoctorFormat.text,
+) -> None:
     """Report local tool availability and guarded write support."""
     try:
         availability = tool_availability()
@@ -73,12 +82,33 @@ def doctor() -> None:
         typer.echo("codalume: Could not inspect PATH for native tools.", err=True)
         raise typer.Exit(2) from exc
 
-    write_status = "supported" if supports_write() else "unavailable on this platform"
-    typer.echo(f"Guarded writes (--write): {write_status}")
-    typer.echo("Native tools on PATH (versions and compatibility are unverified):")
+    write_supported = supports_write()
     optional_helpers = {
         row.executable for row in CAPABILITIES if row.optional_helper and row.executable is not None
     }
+    if output == DoctorFormat.json:
+        typer.echo(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "platform": {"guarded_writes": write_supported},
+                    "tools": [
+                        {
+                            "name": name,
+                            "available": available,
+                            "optional_helper": name in optional_helpers,
+                        }
+                        for name, available in availability.items()
+                    ],
+                    "versions_verified": False,
+                }
+            )
+        )
+        return
+
+    write_status = "supported" if write_supported else "unavailable on this platform"
+    typer.echo(f"Guarded writes (--write): {write_status}")
+    typer.echo("Native tools on PATH (versions and compatibility are unverified):")
     for name, available in availability.items():
         state = "found" if available else "missing"
         helper = " (optional Go readability helper)" if name in optional_helpers else ""

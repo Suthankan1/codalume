@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a versioned JSON tool inventory with `codalume doctor --format json`.
 - Add `codalume doctor` to report local tool availability and guarded write support.
 - Reduce snapshot memory retained by external formatting checks.
 - Add opt-in Go parameter-count readability with a local helper.
