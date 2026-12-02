@@ -231,8 +231,11 @@ Writes reject symlinks, files with multiple hard links, files with special
 permission bits, and files the current user does not own or cannot write.
 Replacements retain owner, group, and ordinary permission bits. Filesystem
 metadata such as ACLs and extended attributes may change. Keep the working
-tree stable during a write. If a later replacement fails, the error reports
-how many files were already updated.
+tree stable during a write. The final validation and rename are separate
+filesystem operations. If a later replacement fails, the command exits 2 and
+reports the failed path and the number of completed replacements. Earlier
+replacements remain in place. Review the diff, resolve the failure, and
+preview again before retrying.
 
 ### Format Go code
 
