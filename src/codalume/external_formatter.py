@@ -41,6 +41,8 @@ COMMANDS = {
         "-",
     ),
 }
+_FORMAT_CHECK_CODES = {Language.go: "GO001", Language.java: "JAVA001"}
+
 FILENAME_OPTIONS = {"biome": "--stdin-file-path", "csharpier": "--stdin-path"}
 STARTUP_ENV = frozenset(
     {
@@ -136,7 +138,7 @@ def _format_sources(
     return proposals.changes
 
 
-def _go_finding(change: SourceChange) -> Diagnostic:
+def _format_finding(change: SourceChange, language: Language) -> Diagnostic:
     pairs = zip_longest(BytesIO(change.before.content), BytesIO(change.after))
     line, original = next(
         (number, original)
@@ -145,19 +147,25 @@ def _go_finding(change: SourceChange) -> Diagnostic:
     )
     if original is None:
         line = max(1, line - 1)
+    formatter = COMMANDS[language][0]
     return Diagnostic(
         change.file.as_posix(),
         line,
         1,
         line,
         1,
-        "GO001",
-        "File needs gofmt formatting. Preview it with codalume format --language go --diff.",
+        _FORMAT_CHECK_CODES[language],
+        f"File needs {formatter} formatting. "
+        f"Preview it with codalume format --language {language} --diff.",
         "warning",
     )
 
 
-def check_go_format(sources: SourceTree) -> list[Diagnostic]:
+def check_external_format(sources: SourceTree, language: Language) -> list[Diagnostic]:
     return sorted_diagnostics(
-        _go_finding(change) for change in propose_external_format(sources, Language.go)
+        _format_finding(change, language) for change in propose_external_format(sources, language)
     )
+
+
+def check_go_format(sources: SourceTree) -> list[Diagnostic]:
+    return check_external_format(sources, Language.go)

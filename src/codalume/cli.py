@@ -12,7 +12,7 @@ from codalume.discovery import DiscoveryError, Language, SourceTree, discover, l
 from codalume.external_formatter import (
     BIOME_LANGUAGES,
     ExternalFormatError,
-    check_go_format,
+    check_external_format,
     propose_external_format,
 )
 from codalume.readability import ReadabilityError, analyze, load_limits
@@ -79,6 +79,7 @@ class ReportFormat(StrEnum):
 class CheckLanguage(StrEnum):
     python = Language.python
     go = Language.go
+    java = Language.java
 
 
 IsolatedOption = Annotated[
@@ -97,15 +98,15 @@ def check(
         CheckLanguage, typer.Option(help="Language to check.")
     ] = CheckLanguage.python,
 ) -> None:
-    """Report Ruff lint findings for Python or gofmt formatting findings for Go."""
+    """Report Python lint findings or formatting findings for Go and Java."""
     sources = _sources(path)
     try:
-        if language == CheckLanguage.go:
-            findings = check_go_format(sources)
-            empty_message = "No Go formatting findings."
-        else:
+        if language == CheckLanguage.python:
             findings = lint(sources, isolated=isolated)
             empty_message = "No lint findings."
+        else:
+            findings = check_external_format(sources, Language(language))
+            empty_message = f"No {language.value.capitalize()} formatting findings."
     except (DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
