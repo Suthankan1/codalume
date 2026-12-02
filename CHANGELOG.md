@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.0a2
+
+Second alpha candidate for local CLI testing.
+
 - Run read-only Python lint checks with up to four concurrent Ruff processes.
 - Require external temporary storage for isolated Biome configuration.
 - Terminate the native tool process group when interrupting a running tool on macOS or Linux.
