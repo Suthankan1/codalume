@@ -60,3 +60,40 @@ A production implementation should:
   extensions, malformed output, and scratch cleanup with regression tests.
 - Leave source files unchanged and avoid tool flags that apply fixes,
   start a daemon, or load a project plugin.
+
+## Native configuration follow-up
+
+Run the second bounded probe with Biome 2.6.9 on PATH.
+
+```sh
+uv run --locked python scripts/probe_biome_native_lint.py
+```
+
+The disposable tree used a root configuration, a nested configuration
+extending the root, and a root exclusion. The root disabled the equality
+rule, so `root.js` exited 0 with no diagnostics. The nested config enabled
+the rule, so `nested/source.js` exited 1 with an equality warning at error
+severity. The inherited exclusion kept `nested/excluded.js` out of that
+report. With `--no-errors-on-unmatched`, the excluded path exited 0 with an
+empty diagnostic list.
+
+Providing different bytes via stdin for the nested file yielded those
+supplied bytes on stdout, despite the JSON reporter option. In the same
+tree, a deliberately missing plugin declaration triggered path resolution
+and failed. No plugin was present or executed. All fixture sources retained
+their original bytes. The [native configuration
+reference](https://biomejs.dev/reference/configuration/) also describes
+plugin and relative or package-backed configuration resolution.
+
+The earlier warning-only fixture showed that Biome's display cap did not
+bound JSON. Keep Codalume's subprocess capture and diagnostic limits even
+if a future native mode can provide structured snapshot reports.
+
+Keep native-config lint deferred. Direct-file lint can honor nested
+settings, but delegates source reads to Biome and triggers native plugin
+resolution. Stdin preserves the supplied snapshot but lacks a structured
+report in this version. Revisit native mode when upstream supports both
+structured snapshot reporting and a way to apply audited configuration
+without loading plugins or resolving external project code.
+The current isolated mode already keeps temporary sources and its generated
+configuration outside the repository.
