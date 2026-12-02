@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "column_encoding": "utf-16",
+  "diagnostics": [
+    {
+      "path": "broken.py",
+      "line": 1,
+      "column": 14,
+      "end_line": 1,
+      "end_column": 19,
+      "code": "PY000",
+      "message": "Could not parse Python: invalid syntax",
+      "severity": "error"
+    },
+    {
+      "path": "source.go",
+      "line": 2,
+      "column": 21,
+      "end_line": 2,
+      "end_column": 22,
+      "code": "GO002",
+      "message": "Function 'Measure' declares 2 parameters (limit 1).",
+      "severity": "warning"
+    },
+    {
+      "path": "source.js",
+      "line": 1,
+      "column": 66,
+      "end_line": 1,
+      "end_column": 68,
+      "code": "lint/suspicious/noDoubleEquals",
+      "message": "Using == may be unsafe if you are relying on type coercion.",
+      "severity": "error"
+    },
+    {
+      "path": "source.py",
+      "line": 2,
+      "column": 17,
+      "end_line": 2,
+      "end_column": 24,
+      "code": "F821",
+      "message": "Undefined name `missing`",
+      "severity": "error"
+    }
+  ]
+}

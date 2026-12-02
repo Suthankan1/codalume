@@ -75,3 +75,32 @@ def test_python_ast_and_indent_use_byte_offsets(tmp_path: Path) -> None:
     outer, inner = json.loads(result.stdout)["diagnostics"]
     assert (outer["line"], outer["column"]) == (1, 1)
     assert (inner["line"], inner["column"], inner["end_column"]) == (3, 2, 3)
+
+
+def test_proposed_utf16_fixture_matches_the_source_markers() -> None:
+    broken = 'print("é🚀") stray\n'
+    with pytest.raises(SyntaxError) as caught:
+        ast.parse(broken)
+    assert (caught.value.offset, caught.value.end_offset) == (13, 18)
+
+    examples = {
+        "broken.py": (broken, "stray"),
+        "source.go": (_GO, "f"),
+        "source.js": (_JAVASCRIPT, "=="),
+        "source.py": (_PYTHON, "missing"),
+    }
+    file = (
+        Path(__file__).resolve().parents[2] / "docs" / "examples" / "diagnostics-v2-proposed.json"
+    )
+    fixture = json.loads(file.read_text(encoding="utf-8"))
+    assert (fixture["schema_version"], fixture["column_encoding"]) == (2, "utf-16")
+    assert [item["path"] for item in fixture["diagnostics"]] == sorted(examples)
+    for item in fixture["diagnostics"]:
+        source, marker = examples[item["path"]]
+        line = source.splitlines()[item["line"] - 1]
+        start, found, _ = line.partition(marker)
+        assert found == marker
+        beginning = len(start.encode("utf-16-le")) // 2 + 1
+        end = len((start + marker).encode("utf-16-le")) // 2 + 1
+        assert (item["column"], item["end_column"]) == (beginning, end)
+        assert item["line"] == item["end_line"]
