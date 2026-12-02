@@ -226,3 +226,51 @@ def test_write_reports_platform_limit_before_any_source_change(tmp_path: Path, m
     assert result.exit_code == 2
     assert "directory-descriptor support" in result.stderr
     assert file.read_bytes() == b"x=1\n"
+
+
+@requires_write
+def test_failed_second_replace_reports_partial_write_and_allows_retry(tmp_path, monkeypatch):
+    files = [tmp_path / name for name in ("a.py", "b.py", "c.py")]
+    for file in files:
+        file.write_bytes(b"x=1\n")
+    replace = os.replace
+
+    def fail_second(src, dst, **kwargs):
+        if dst == "b.py":
+            raise OSError("simulated replacement failure")
+        return replace(src, dst, **kwargs)
+
+    args = ["format", str(tmp_path), "--isolated", "--write"]
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_second)
+        result = runner.invoke(app, args)
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "'b.py' after updating 1 file:" in result.stderr
+    assert "simulated replacement failure" in result.stderr
+    assert [f.read_bytes() for f in files] == [b"x = 1\n", b"x=1\n", b"x=1\n"]
+    assert not list(tmp_path.glob(".codalume-*.tmp"))
+    retry = runner.invoke(app, args)
+    assert retry.exit_code == 0, retry.stderr
+    assert retry.stdout == "Updated 2 files.\n"
+    assert all(f.read_bytes() == b"x = 1\n" for f in files)
+
+
+@requires_write
+def test_write_rechecks_a_file_edited_after_preflight(tmp_path, monkeypatch):
+    source = tmp_path / "file.py"
+    source.write_bytes(b"x=1\n")
+    replace = source_edit._replace
+
+    def edit_first(root, change):
+        source.write_bytes(b"x=2\n")
+        replace(root, change)
+
+    monkeypatch.setattr(source_edit, "_replace", edit_first)
+    result = runner.invoke(app, ["format", str(tmp_path), "--isolated", "--write"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "after updating 0 files: Source changed" in result.stderr
+    assert source.read_bytes() == b"x=2\n"
+    assert not list(tmp_path.glob(".codalume-*.tmp"))
