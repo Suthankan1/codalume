@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Require external temporary storage for isolated Biome configuration.
 - Add Go formatting diagnostics through `check --language go`, with text, JSON, and GitHub output.
 - Add optional Python `PY003` findings for function parameter counts above a configured threshold.
 - Bound lint and readability report collection. Oversized reports return status 2 before emitting findings.

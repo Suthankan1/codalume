@@ -1,8 +1,12 @@
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
+from codalume import external_formatter
 from codalume.cli import app
 from codalume.discovery import executable
 from codalume.source_edit import supports_write
@@ -114,3 +118,46 @@ def test_isolated_biome_uses_defaults_with_invalid_project_config(
     assert f"+++ b/nested/{name}" in isolated.stdout
     assert expected in isolated.stdout
     assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("nested_git", [False, True], ids=["ordinary", "nested-git"])
+def test_isolated_biome_requires_scratch_space_outside_the_project(
+    tmp_path, monkeypatch, nested_git
+):
+    scope = tmp_path
+    if nested_git:
+        git = shutil.which("git")
+        if git is None:
+            pytest.skip("Git is required for a nested working tree")
+        subprocess.run([git, "init", "--quiet"], cwd=tmp_path, check=True)
+        scope = tmp_path / "src"
+        scope.mkdir()
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    (scope / "app.js").write_bytes(b"const x=1")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(scratch))
+    monkeypatch.setattr(external_formatter, "executable", lambda name: "unused")
+    result = runner.invoke(app, ["format", str(scope), "--language=javascript", "--isolated"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "temporary directory outside the project" in result.stderr
+    assert not list(scratch.iterdir())
+
+
+@requires_biome
+def test_biome_inherited_style_depends_on_configuration_mode(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (tmp_path / "style.json").write_text(
+        '{"javascript":{"formatter":{"quoteStyle":"single"}}}', encoding="utf-8"
+    )
+    (project / "biome.json").write_text('{"extends":["../style.json"]}', encoding="utf-8")
+    source = project / "name.js"
+    source.write_bytes(b'const name="test"')
+    args = ["format", str(project), "--language=javascript", "--diff"]
+    native = runner.invoke(app, args)
+    isolated = runner.invoke(app, [*args, "--isolated"])
+    assert native.exit_code == isolated.exit_code == 1
+    assert "+const name = 'test';" in native.stdout
+    assert '+const name = "test";' in isolated.stdout
+    assert source.read_bytes() == b'const name="test"'

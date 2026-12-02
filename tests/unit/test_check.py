@@ -59,6 +59,19 @@ def test_check_uses_nested_configuration(tmp_path: Path) -> None:
     assert json.loads(result.stdout) == {"schema_version": 1, "diagnostics": []}
 
 
+def test_ruff_inherited_settings_depend_on_configuration_mode(tmp_path: Path) -> None:
+    put(tmp_path, "shared.toml", 'lint.ignore = ["F401"]\n')
+    put(tmp_path, "project/ruff.toml", 'extend = "../shared.toml"\n')
+    source = put(tmp_path, "project/program.py", "import os\n")
+    args = ["check", str(source.parent), "--format=json"]
+    native = runner.invoke(app, args)
+    isolated = runner.invoke(app, [*args, "--isolated"])
+    assert native.exit_code == 0
+    assert json.loads(native.stdout)["diagnostics"] == []
+    assert isolated.exit_code == 1
+    assert [d["code"] for d in json.loads(isolated.stdout)["diagnostics"]] == ["F401"]
+
+
 def test_check_reports_invalid_config_without_json_stdout(tmp_path: Path) -> None:
     put(tmp_path, "ruff.toml", "invalid = [")
     put(tmp_path, "file.py", "import os\n")
