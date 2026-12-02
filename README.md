@@ -57,7 +57,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | --- | --- | --- |
 | Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
 | Go | gofmt from the Go toolchain | Go formatting diagnostics |
-| Java | Google Java Format 2.0.0 | |
+| Java | Google Java Format 2.0.0 | Java formatting diagnostics |
 | JavaScript / TypeScript | Biome 2.6.9 | |
 | C# | CSharpier 1.4.2 | |
 | Terraform | Terraform 1.16.3 | |
@@ -265,6 +265,7 @@ checks. Formatter errors return status 2. Python is still the default for
 codalume format [PATH] --language java
 codalume format [PATH] --language java --diff
 codalume format [PATH] --language java --write
+codalume check [PATH] --language java --format json
 ```
 
 Put the [Google Java Format 2.0.0](https://github.com/google/google-java-format/releases/tag/v2.0.0)
@@ -272,7 +273,9 @@ executable on `PATH` as `google-java-format` (or `google-java-format.exe` on
 Windows). Codalume passes Java source through stdin and uses Google style
 with import changes, modifier reordering, syntax cleanups, and string and
 Javadoc reflow disabled. The same check, diff, and guarded write behavior
-applies.
+applies. `check --language java` emits one `JAVA001` warning at the first
+changed line of each file. It uses the same formatter output as the diff
+preview and supports text, JSON, and GitHub annotations.
 
 ### Format JavaScript or TypeScript
 

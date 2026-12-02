@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Java formatting diagnostics through `check --language java`.
+
 ## 0.1.0a2
 
 Second alpha candidate for local CLI testing.
