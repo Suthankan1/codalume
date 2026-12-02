@@ -6,6 +6,7 @@ import subprocess
 from codalume.discovery import Language, SourceTree, executable
 from codalume.source_edit import SourceChange
 from codalume.source_io import read_snapshot
+from codalume.tool_process import ToolOutputError, run_tool
 
 _BIOME = ("biome", "format", "--colors=off")
 
@@ -73,17 +74,16 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
         if filename_option := FILENAME_OPTIONS.get(name):
             command.extend((filename_option, str(sources.root / file)))
         try:
-            result = subprocess.run(
+            result = run_tool(
                 command,
                 cwd=sources.root,
                 env=env,
-                input=before.content,
-                capture_output=True,
-                timeout=30,
-                check=False,
+                content=before.content,
             )
         except subprocess.TimeoutExpired as exc:
             raise ExternalFormatError(f"{name} timed out on {file.as_posix()!r}.") from exc
+        except ToolOutputError as exc:
+            raise ExternalFormatError(f"{name} failed on {file.as_posix()!r}: {exc}") from exc
         except (OSError, ValueError) as exc:
             raise ExternalFormatError(f"Could not run {name}: {exc}") from exc
         if result.returncode:

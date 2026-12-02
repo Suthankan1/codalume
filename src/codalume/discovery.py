@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from codalume.tool_process import ToolOutputError, run_tool
+
 SKIP_DIRECTORIES = frozenset(
     {
         ".git",
@@ -150,16 +152,15 @@ def _git(git: str, root: Path, *arguments: str) -> bytes:
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
     env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
     try:
-        result = subprocess.run(
+        result = run_tool(
             [git, "--no-pager", "-c", "core.fsmonitor=false", *arguments],
             cwd=root,
             env=env,
-            capture_output=True,
-            timeout=30,
-            check=False,
         )
     except subprocess.TimeoutExpired as exc:
         raise DiscoveryError("Git timed out while discovering source files.") from exc
+    except ToolOutputError as exc:
+        raise DiscoveryError(f"Git could not list the working tree: {exc}") from exc
     if result.returncode or result.stderr:
         detail = os.fsdecode(result.stderr).strip()
         raise DiscoveryError(f"Git could not list the working tree: {detail!r}")
