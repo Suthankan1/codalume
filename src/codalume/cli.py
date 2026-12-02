@@ -112,26 +112,29 @@ def check(
         CheckLanguage, typer.Option(help="Language to check.")
     ] = CheckLanguage.python,
     lint_rules: Annotated[
-        bool, typer.Option("--lint", help="Run built-in Biome lint rules for JavaScript.")
+        bool,
+        typer.Option("--lint", help="Run built-in Biome lint rules for JavaScript or TypeScript."),
     ] = False,
 ) -> None:
     """Report lint or formatting findings for the selected language."""
     sources = _sources(path)
+    selected_language = Language(language)
     try:
         if lint_rules:
-            if language != CheckLanguage.javascript or not isolated:
-                raise BiomeError("Use --language javascript --isolated with --lint.")
-            findings = lint_biome(sources, Language.javascript)
+            if selected_language not in BIOME_LANGUAGES or not isolated:
+                raise BiomeError(
+                    "Use --lint --isolated with --language javascript or --language typescript."
+                )
+            findings = lint_biome(sources, selected_language)
             empty_message = "No Biome lint findings."
         elif language == CheckLanguage.python:
             findings = lint(sources, isolated=isolated)
             empty_message = "No lint findings."
         else:
-            formatter_language = Language(language)
             findings = check_external_format(
                 sources,
-                formatter_language,
-                isolated=isolated and formatter_language in BIOME_LANGUAGES,
+                selected_language,
+                isolated=isolated and selected_language in BIOME_LANGUAGES,
             )
             name = _FORMAT_LANGUAGE_NAMES.get(language, language.value.capitalize())
             empty_message = f"No {name} formatting findings."
