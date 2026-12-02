@@ -1,8 +1,11 @@
+import json
+from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from codalume import __version__
+from codalume.discovery import DiscoveryError, discover
 
 app = typer.Typer(
     name="codalume",
@@ -31,3 +34,19 @@ def main(
     ] = False,
 ) -> None:
     """Codalume: illuminate your code."""
+
+
+@app.command()
+def scan(
+    path: Annotated[Path, typer.Argument(help="Directory to scan.")] = Path("."),
+) -> None:
+    """List supported source files under the selected directory."""
+    try:
+        sources = discover(path)
+    except DiscoveryError as exc:
+        typer.echo(f"codalume: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    for file in sources.python_files:
+        name = file.as_posix()
+        shown = name if name.isprintable() else json.dumps(name, ensure_ascii=True)
+        typer.echo(f"python\t{shown}")
