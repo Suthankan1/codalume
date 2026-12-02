@@ -58,15 +58,20 @@ def _plain_file(path: Path) -> os.stat_result:
     return info
 
 
-def _read(fd: int, expected: os.stat_result | None = None) -> SourceSnapshot:
+def _read(fd: int, max_bytes: int, expected: os.stat_result | None = None) -> SourceSnapshot:
     with os.fdopen(fd, "rb") as stream:
         before = os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode):
             raise SourceError("Expected a regular source file.")
         if expected is not None and fingerprint(expected) != fingerprint(before):
             raise SourceError("Source changed before it could be read.")
-        if before.st_size > MAX_SOURCE_BYTES:
-            raise SourceError(f"File exceeds the {MAX_SOURCE_BYTES // (1024 * 1024)} MiB limit.")
+        if before.st_size > max_bytes:
+            limit = (
+                f"{MAX_SOURCE_BYTES // (1024 * 1024)} MiB"
+                if max_bytes == MAX_SOURCE_BYTES
+                else f"{max_bytes} byte"
+            )
+            raise SourceError(f"File exceeds the {limit} limit.")
         content = stream.read(before.st_size + 1)
         if len(content) != before.st_size or fingerprint(before) != fingerprint(
             os.fstat(stream.fileno())
@@ -75,22 +80,26 @@ def _read(fd: int, expected: os.stat_result | None = None) -> SourceSnapshot:
     return SourceSnapshot(content, before)
 
 
-def read_snapshot_at(directory: int, name: str) -> SourceSnapshot:
+def read_snapshot_at(
+    directory: int, name: str, *, max_bytes: int = MAX_SOURCE_BYTES
+) -> SourceSnapshot:
     flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
-    return _read(os.open(name, flags, dir_fd=directory))
+    return _read(os.open(name, flags, dir_fd=directory), max_bytes)
 
 
-def read_snapshot(root: Path, relative: Path) -> SourceSnapshot:
+def read_snapshot(
+    root: Path, relative: Path, *, max_bytes: int = MAX_SOURCE_BYTES
+) -> SourceSnapshot:
     _validate(root, relative)
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     try:
         if os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW"):
             with parent_directory(root, relative) as directory:
-                return read_snapshot_at(directory, relative.name)
+                return read_snapshot_at(directory, relative.name, max_bytes=max_bytes)
 
         path = root / relative
         before = _plain_file(path)
-        snapshot = _read(os.open(path, flags), expected=before)
+        snapshot = _read(os.open(path, flags), max_bytes, expected=before)
         if fingerprint(before) != fingerprint(_plain_file(path)):
             raise SourceError("Source changed while it was being read.")
         return snapshot
@@ -98,5 +107,5 @@ def read_snapshot(root: Path, relative: Path) -> SourceSnapshot:
         raise SourceError(f"Could not read {relative.as_posix()!r}: {exc}") from exc
 
 
-def read_source(root: Path, relative: Path) -> bytes:
-    return read_snapshot(root, relative).content
+def read_source(root: Path, relative: Path, *, max_bytes: int = MAX_SOURCE_BYTES) -> bytes:
+    return read_snapshot(root, relative, max_bytes=max_bytes).content
