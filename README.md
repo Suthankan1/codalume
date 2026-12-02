@@ -57,8 +57,8 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
 | Go | gofmt from the Go toolchain | Formatting diagnostics and optional span, nesting, and parameter counts |
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
-| JavaScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
-| TypeScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
+| JavaScript | Biome 2.6.9 | Formatting diagnostics, isolated lint, and opt-in cognitive complexity |
+| TypeScript | Biome 2.6.9 | Formatting diagnostics, isolated lint, and opt-in cognitive complexity |
 | C# | CSharpier 1.4.2 | C# formatting diagnostics |
 | Terraform | Terraform 1.16.3 | Terraform formatting diagnostics |
 
