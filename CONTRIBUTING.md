@@ -59,7 +59,18 @@ uv run --locked codalume format src
 uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20 --max-parameters 20
 ```
 
-Put Git, `gofmt`, `google-java-format`, `biome`, `terraform`, and `csharpier` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0, Biome 2.6.9, Terraform 1.16.3, and CSharpier 1.4.2 packages. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS. See [CI and editor examples](docs/integrations.md) for using Codalume in another project.
+Put Git, `gofmt`, `google-java-format`, `biome`, `terraform`, and `csharpier` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0, Biome 2.6.9, Terraform 1.16.3, and CSharpier 1.4.2 packages. CI runs the suite on Linux, macOS, and Windows with Python 3.11. A separate Linux job runs the locked suite on Python 3.15 with the tools available on the runner. Write-mode tests require the directory-descriptor support used on Linux and macOS. See [CI and editor examples](docs/integrations.md) for using Codalume in another project.
+
+For a local compatibility check with a selected Python interpreter, use an
+isolated environment and repeat with each version you want to verify.
+
+```bash
+uv run --isolated --locked --python 3.15 pytest
+```
+
+Local verification on arm64 macOS used CPython 3.11.18, 3.12.14, 3.13.5,
+3.14.7, and 3.15.2. Each suite passed 81 tests with six skips for unavailable
+Google Java Format and CSharpier tooling.
 
 To measure Ruff startup and discovery on disposable repositories, run the
 [opt-in Ruff benchmark](docs/ruff-performance.md).
