@@ -44,9 +44,9 @@ runner = CliRunner()
         ),
         param(
             "readability",
-            ["--language=go", "--max-parameters=1", "--max-function-lines=1"],
-            "supports the --max-parameters threshold",
-            id="readability-go-span",
+            ["--language=go", "--max-parameters=1", "--max-nesting=1"],
+            "does not support --max-nesting",
+            id="readability-go-nesting",
         ),
     ],
 )
@@ -70,6 +70,7 @@ def test_invalid_options_are_rejected_before_discovery(
         param("format", ["--language=javascript", "--isolated", "--diff"], id="format-js"),
         param("fix", ["--isolated", "--diff"], id="fix-python"),
         param("readability", ["--language=go", "--max-parameters=1"], id="readability-go"),
+        param("readability", ["--language=go", "--max-function-lines=1"], id="readability-go-span"),
     ],
 )
 def test_supported_options_run_in_empty_scopes(

@@ -1,4 +1,4 @@
-// Report Go declaration parameter counts from a source snapshot on stdin.
+// Report Go declaration metrics from a source snapshot on stdin.
 package main
 
 import (
@@ -20,6 +20,7 @@ type function struct {
 	Line       int    `json:"line"`
 	Column     int    `json:"column"`
 	Parameters int    `json:"parameters"`
+	EndLine    int    `json:"end_line,omitempty"`
 }
 
 type parseFinding struct {
@@ -52,8 +53,11 @@ func parseFailure(files *token.FileSet, err error) (*parseFinding, error) {
 	return &parseFinding{position.Line, position.Column, parsed[0].Msg}, nil
 }
 
-func inspect(source []byte) (report, error) {
+func inspect(source []byte, includeSpan bool) (report, error) {
 	result := report{SchemaVersion: 1, Functions: make([]function, 0)}
+	if includeSpan {
+		result.SchemaVersion = 2
+	}
 	files := token.NewFileSet()
 	syntax, err := parser.ParseFile(files, "stdin.go", source, parser.SkipObjectResolution)
 	if err != nil {
@@ -70,23 +74,35 @@ func inspect(source []byte) (report, error) {
 			count += max(1, len(parameter.Names))
 		}
 		position := files.PositionFor(declared.Pos(), false)
-		result.Functions = append(result.Functions, function{
+		measured := function{
 			Name:       declared.Name.Name,
 			Line:       position.Line,
 			Column:     position.Column,
 			Parameters: count,
-		})
+		}
+		if includeSpan {
+			measured.EndLine = files.PositionFor(declared.End()-1, false).Line
+		}
+		result.Functions = append(result.Functions, measured)
 	}
 	return result, nil
 }
 
 func main() {
+	includeSpan := false
+	if len(os.Args) > 1 {
+		if len(os.Args) != 2 || os.Args[1] != "--function-span" {
+			fmt.Fprintln(os.Stderr, "Expected no arguments or --function-span.")
+			os.Exit(2)
+		}
+		includeSpan = true
+	}
 	source, err := io.ReadAll(io.LimitReader(os.Stdin, maxSourceBytes+1))
 	if err != nil || len(source) > maxSourceBytes {
 		fmt.Fprintln(os.Stderr, "Could not read a Go snapshot within 8 MiB.")
 		os.Exit(2)
 	}
-	result, err := inspect(source)
+	result, err := inspect(source, includeSpan)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)

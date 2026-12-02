@@ -1,4 +1,4 @@
-"""Normalize parameter counts from the optional Go readability helper."""
+"""Normalize metrics from the optional Go readability helper."""
 
 import json
 import os
@@ -22,7 +22,13 @@ def _position(item: dict[str, object]) -> tuple[int, int]:
     return line, column
 
 
-def _normalize(file: Path, output: bytes, max_parameters: int) -> Iterator[Diagnostic]:
+def _normalize(
+    file: Path,
+    output: bytes,
+    max_parameters: int | None,
+    max_function_lines: int | None,
+    physical_lines: int,
+) -> Iterator[Diagnostic]:
     try:
         report = json.loads(output)
         version, functions, parse_error = (
@@ -30,7 +36,14 @@ def _normalize(file: Path, output: bytes, max_parameters: int) -> Iterator[Diagn
             report["functions"],
             report["parse_error"],
         )
-        if type(version) is not int or version != 1 or not isinstance(functions, list):
+        if type(version) is not int or not isinstance(functions, list):
+            raise ValueError("invalid report")
+        if max_function_lines is not None and version == 1:
+            raise ReadabilityError(
+                "Rebuild codalume-go-readability to use --max-function-lines. "
+                "See the Go readability setup in the README."
+            )
+        if version != (2 if max_function_lines is not None else 1):
             raise ValueError("unsupported report")
         path = file.as_posix()
         if parse_error is not None:
@@ -55,7 +68,7 @@ def _normalize(file: Path, output: bytes, max_parameters: int) -> Iterator[Diagn
             name, count = function["name"], function["parameters"]
             if not isinstance(name, str) or not name or type(count) is not int or count < 0:
                 raise ValueError("invalid parameter count")
-            if count > max_parameters:
+            if max_parameters is not None and count > max_parameters:
                 yield Diagnostic(
                     path,
                     line,
@@ -66,14 +79,32 @@ def _normalize(file: Path, output: bytes, max_parameters: int) -> Iterator[Diagn
                     f"Function {name!r} declares {count} parameters (limit {max_parameters}).",
                     "warning",
                 )
+            if max_function_lines is not None:
+                end_line = function["end_line"]
+                if type(end_line) is not int or not line <= end_line <= physical_lines:
+                    raise ValueError("invalid function end line")
+                span = end_line - line + 1
+                if span > max_function_lines:
+                    yield Diagnostic(
+                        path,
+                        line,
+                        column,
+                        line,
+                        column + 1,
+                        "GO003",
+                        f"Function {name!r} spans {span} lines (limit {max_function_lines}).",
+                        "warning",
+                    )
     except (KeyError, RecursionError, TypeError, ValueError) as exc:
         raise ReadabilityError(
             f"Go helper returned invalid diagnostics for {file.as_posix()!r}."
         ) from exc
 
 
-def analyze_go(sources: SourceTree, max_parameters: int) -> list[Diagnostic]:
-    """Report parameter counts using source snapshots and a trusted local helper."""
+def analyze_go(
+    sources: SourceTree, max_parameters: int | None, *, max_function_lines: int | None = None
+) -> list[Diagnostic]:
+    """Report declaration metrics using source snapshots and a trusted local helper."""
     files = sources.files_for(Language.go)
     if not files:
         return []
@@ -82,13 +113,16 @@ def analyze_go(sources: SourceTree, max_parameters: int) -> list[Diagnostic]:
         raise ReadabilityError(
             f"Put {GO_READABILITY_EXECUTABLE} on PATH. See the Go readability setup in the README."
         )
+    command = [tool]
+    if max_function_lines is not None:
+        command.append("--function-span")
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GO")}
 
     def findings() -> Iterator[Diagnostic]:
         for file in files:
             content = read_source(sources.root, file)
             try:
-                result = run_tool([tool], cwd=sources.root, env=env, content=content)
+                result = run_tool(command, cwd=sources.root, env=env, content=content)
             except subprocess.TimeoutExpired as exc:
                 raise ReadabilityError(f"Go helper timed out on {file.as_posix()!r}.") from exc
             except (ToolOutputError, OSError, ValueError) as exc:
@@ -97,6 +131,9 @@ def analyze_go(sources: SourceTree, max_parameters: int) -> list[Diagnostic]:
                 raise ReadabilityError(
                     f"Go helper failed on {file.as_posix()!r} (exit {result.returncode})."
                 )
-            yield from _normalize(file, result.stdout, max_parameters)
+            physical_lines = content.count(b"\n") + 1 if max_function_lines is not None else 0
+            yield from _normalize(
+                file, result.stdout, max_parameters, max_function_lines, physical_lines
+            )
 
     return sorted_diagnostics(findings())
