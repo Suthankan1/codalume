@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to Codalume!
 
-Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the CLI discovers Python files, runs Ruff lint checks, and previews or explicitly writes formatting and safe lint fixes. Readability analysis is planned.
+Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the CLI discovers Python files, runs Ruff lint and AST readability checks, and previews or explicitly writes formatting and safe lint fixes.
 
 This guide explains how to propose changes and collaborate while the project is still taking shape.
 
@@ -55,6 +55,7 @@ uv run --locked codalume --help
 uv run --locked codalume scan .
 uv run --locked codalume check src --format json
 uv run --locked codalume format src
+uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 ```
 
 Use Git on `PATH` to run the working-tree discovery tests.
