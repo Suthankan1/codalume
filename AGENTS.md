@@ -8,7 +8,7 @@ Codalume is an open-source, local-first, language-independent code readability a
 
 The product direction is a Python modular monolith with a CLI-first interface. The intended core integrates established language-specific formatters and linters, adds explainable repository-aware readability analysis, and provides safe, reviewable changes.
 
-**Current status:** The Typer CLI supports help, version, read-only Python source discovery via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json]`. Python formatting and safe lint fixes have read-only previews and explicit write modes via `format` and `fix`. The `readability` command reports function span and control-flow nesting using Python's AST. It supports project thresholds and CLI overrides. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
+**Current status:** The Typer CLI supports help, version, read-only Python and Go source discovery via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json]`. Python formatting and safe lint fixes have read-only previews and explicit write modes via `format` and `fix`. Go formatting is available via `format --language go` with `gofmt` on PATH. The `readability` command reports function span and control-flow nesting using Python's AST. It supports project thresholds and CLI overrides. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
 
 ## 2. Core engineering principles
 
@@ -49,7 +49,7 @@ Likely responsibilities as the product develops include:
 
 Keep language-specific tools behind narrow adapters. The core should not need to understand every formatter's unique output format or command-line options.
 
-Initial language rollout is planned to begin with Python and Ruff, then Java and Go, followed by other languages as the implementation and tests justify them. The Ruff adapter uses native configuration and passes source through stdin with caching disabled. The `check` operation disables fixes. Keep JSON diagnostics stable within their schema version. Document each readability rule's measurement and rationale.
+The first supported adapters cover Python with Ruff and Go formatting with gofmt. Java is the next planned adapter. The Ruff adapter uses native configuration and passes source through stdin with caching disabled. The `check` operation disables fixes. Keep JSON diagnostics stable within their schema version. Document each readability rule's measurement and rationale.
 
 ## 4. Code quality and implementation practices
 
