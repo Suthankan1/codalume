@@ -1,5 +1,7 @@
 import json
+import subprocess
 from pathlib import Path
+from threading import Barrier, Event, Lock
 
 import pytest
 from typer.testing import CliRunner
@@ -219,3 +221,56 @@ def test_late_malformed_ruff_output_discards_earlier_findings(tmp_path, monkeypa
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "invalid JSON diagnostics for 'z.py'" in result.stderr
+
+
+@pytest.mark.parametrize("failure", ["ruff", "report-limit"])
+def test_check_caps_in_flight_snapshots_and_cleans_up_on_error(tmp_path, monkeypatch, failure):
+    file_names = [f"file-{index}.py" for index in range(7)]
+    for name in file_names:
+        put(tmp_path, name, "value = 1\n")
+    scheduled = []
+    finished = []
+    lock = Lock()
+    ready = Barrier(4, timeout=5)
+    later_failure = Event()
+    if failure == "report-limit":
+        monkeypatch.setattr(diagnostics, "_MAX_DIAGNOSTICS", 0)
+    valid_finding = json.dumps(
+        [
+            {
+                "location": {"row": 1, "column": 1},
+                "end_location": {"row": 1, "column": 2},
+                "code": "F401",
+                "message": "Synthetic finding",
+            }
+        ]
+    ).encode()
+
+    def controlled_ruff(tool, root, file, content, *arguments):
+        with lock:
+            scheduled.append(file.name)
+        try:
+            ready.wait()
+            if file.name == file_names[1]:
+                later_failure.set()
+                raise ruff_adapter.RuffError("Later file failed")
+            if file.name == file_names[0]:
+                assert later_failure.wait(timeout=5)
+                if failure == "ruff":
+                    raise ruff_adapter.RuffError("First file failed")
+                return subprocess.CompletedProcess([], 1, stdout=valid_finding, stderr=b"")
+            return subprocess.CompletedProcess([], 0, stdout=b"[]", stderr=b"")
+        finally:
+            with lock:
+                finished.append(file.name)
+
+    monkeypatch.setattr(ruff_adapter, "run_ruff", controlled_ruff)
+    result = runner.invoke(app, ["check", str(tmp_path), "--isolated", "--format=json"])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    expected = "First file failed" if failure == "ruff" else "report exceeds the collection limit"
+    assert expected in result.stderr
+    assert "Later file failed" not in result.stderr
+    assert sorted(scheduled) == file_names[:4]
+    assert sorted(finished) == file_names[:4]
