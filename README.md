@@ -4,7 +4,22 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. Python also has lint checks, safe fixes, and readability analysis.
+> **Project status: Alpha candidate.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. Python also has lint checks, safe fixes, and readability analysis. See the [changelog](CHANGELOG.md).
+
+## Try the alpha locally
+
+Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/). From a checkout,
+build the wheel and run it in an isolated tool environment. These commands
+run in your checkout. To check another project, pass its directory to `check`.
+
+```bash
+uv build
+wheel="$PWD/dist/codalume_cli-0.1.0a1-py3-none-any.whl"
+uvx --no-config --from "$wheel" codalume --version
+uvx --no-config --from "$wheel" --with ruff==0.17.6 codalume check src
+```
+
+See [local alpha verification](docs/release.md) for the build and smoke checks.
 
 ## Why Codalume?
 
@@ -38,17 +53,21 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 
 ## Language support
 
-| Language | Formatter | Additional checks |
+| Language | Local formatter | Diagnostics and fixes |
 | --- | --- | --- |
-| Python | Ruff | Ruff lint and safe fixes, AST readability |
-| Go | gofmt | |
-| Java | Google Java Format | |
-| JavaScript / TypeScript | Biome | |
-| C# | CSharpier | |
-| Terraform | terraform fmt | |
+| Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
+| Go | gofmt from the Go toolchain | |
+| Java | Google Java Format 2.0.0 | |
+| JavaScript / TypeScript | Biome 2.6.9 | |
+| C# | CSharpier 1.4.2 | |
+| Terraform | Terraform 1.16.3 | |
 
-Each formatter is a local executable. See the command sections below for
-tested versions and tool configuration.
+The versions above are verified for this candidate. Git is required when
+scanning a Git working tree. GitHub runs core checks with Python 3.11 on
+Linux, macOS, and Windows, and runs the full native formatter suite on Linux.
+The seven formatters were also exercised locally on Apple Silicon macOS.
+Preview modes run wherever the corresponding tested tool is available.
+`--write` is supported on Linux and macOS.
 
 ## Design principles
 
