@@ -86,4 +86,23 @@ Findings link to source locations in the Problems panel.
 }
 ```
 
+To check navigation in a disposable workspace, save the task above and create
+`src/nested folder/example.py` with these three lines.
+
+```python
+# Navigation fixture
+
+import os
+```
+
+Run the task with Ruff defaults or a project configuration that enables
+`F401`. The task exits 1 and the Problems panel lists the unused import.
+Select the finding and press Enter. VS Code should open `example.py` at
+line 3, column 8, on `os`.
+
+Verified with desktop VS Code 1.149.0 on arm64 macOS, Codalume at
+`6ba588e`, and Ruff 0.17.6. Running the task in a fresh editor profile
+produced `F401`. Opening that entry in the Problems table navigated to the
+expected file and position.
+
 [VS Code tasks and problem matchers](https://code.visualstudio.com/docs/debugtest/tasks)
