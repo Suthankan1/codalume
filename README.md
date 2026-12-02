@@ -408,7 +408,8 @@ size checks can temporarily exceed these limits on disk.
 
 On macOS and Linux, Codalume starts each tool in a new session. If an error
 interrupts a running invocation, Codalume signals its process group and waits
-for the direct child. On Windows it terminates the direct child. Across
+for the direct child. When the group signal is denied, Codalume terminates
+the direct child. Windows also uses direct-child termination. Across
 platforms, native tools should finish their helpers and close their output
 handles before exiting. Codalume does not supervise detached processes or
 helpers left running after a normal tool exit.
