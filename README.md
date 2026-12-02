@@ -40,6 +40,7 @@ Existing formatters and linters solve important parts of this problem. Codalume'
 ## Current capabilities
 
 - Report local tool availability and platform write support with `doctor`.
+- Run one read-only report across an explicit mix of languages with `audit`.
 - Discover supported source files in Git working trees and ordinary directories.
 - Check formatting, preview diffs, and explicitly write formatting changes with the local formatter for each supported language.
 - Report Python lint and offer safe Ruff fixes. Run built-in Biome lint for JavaScript and TypeScript in isolated mode.
@@ -450,6 +451,30 @@ findings use `GO000`.
 Go uses the explicit `--max-parameters` threshold. The Python span and
 nesting settings apply to Python. Text, JSON, GitHub output, and exit
 statuses follow the same reporting contract as other checks.
+
+### Audit a mixed-language directory
+
+```sh
+codalume audit . --check python --check go --check javascript:isolated-lint
+codalume audit packages/web --policy --format json
+```
+
+Repeat `--check LANGUAGE[:MODE]` for a one-off plan, or use `--policy` to
+read one `.codalume.toml` at the Git root or selected ordinary directory.
+Choose exactly one plan source. A nested Git audit uses the root policy
+while checking files only inside the requested directory.
+
+Python and JavaScript-family checks default to isolated Ruff lint or
+isolated Biome formatting. Select `isolated-lint` to add Biome lint.
+Other languages use their existing formatting checks. Install the
+corresponding local tools if the plan includes matching source files.
+See the [policy specification](docs/repository-policy.md) for modes and
+examples.
+
+Audit is read-only. It returns 0 for a clean report, 1 for findings, or 2
+for an invalid plan or operational failure. Text, JSON v1, and GitHub
+annotations use the same diagnostic contracts as `check`. A failure
+leaves stdout empty even if an earlier check produced findings.
 
 ### Use Codalume in CI or an editor
 

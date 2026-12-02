@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a read-only `codalume audit` command for explicit mixed-language checks.
 - Add a versioned JSON tool inventory with `codalume doctor --format json`.
 - Add `codalume doctor` to report local tool availability and guarded write support.
 - Reduce snapshot memory retained by external formatting checks.

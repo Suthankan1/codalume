@@ -1,8 +1,7 @@
 # Repository audit policy design
 
-This design records the proposed contract for a future read-only audit command.
-The examples are fixtures for the internal policy loader. The current CLI
-has no audit command.
+Use the read-only `codalume audit` command to check a mixed-language scope.
+The policy examples also serve as fixtures for the policy loader.
 
 ## Selecting a plan
 
