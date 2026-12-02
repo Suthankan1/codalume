@@ -15,6 +15,7 @@ SKIP_DIRECTORIES = frozenset(
         ".svn",
         ".venv",
         ".tox",
+        ".terraform",
         ".nox",
         ".mypy_cache",
         ".pytest_cache",
@@ -37,6 +38,7 @@ class Language(StrEnum):
     java = "java"
     javascript = "javascript"
     typescript = "typescript"
+    terraform = "terraform"
 
 
 _FILE_LANGUAGES = {
@@ -52,6 +54,8 @@ _FILE_LANGUAGES = {
     ".tsx": Language.typescript,
     ".cts": Language.typescript,
     ".mts": Language.typescript,
+    ".tf": Language.terraform,
+    ".tfvars": Language.terraform,
 }
 
 

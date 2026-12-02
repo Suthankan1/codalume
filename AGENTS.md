@@ -8,7 +8,7 @@ Codalume is an open-source, local-first, language-independent code readability a
 
 The product direction is a Python modular monolith with a CLI-first interface. The intended core integrates established language-specific formatters and linters, adds explainable repository-aware readability analysis, and provides safe, reviewable changes.
 
-**Current status:** The Typer CLI supports help, version, read-only Python, Go, Java, JavaScript, and TypeScript source discovery via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json|github]`. Python formatting and safe lint fixes have read-only previews and explicit write modes via `format` and `fix`. Select a language with `format --language` and the corresponding local formatter. Python is the default. The `readability` command reports function span and control-flow nesting using Python's AST. It supports project thresholds and CLI overrides. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
+**Current status:** The Typer CLI supports help, version, read-only source discovery for supported file types via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json|github]`. Python formatting and safe lint fixes have read-only previews and explicit write modes via `format` and `fix`. Select a language with `format --language` and the corresponding local formatter. Python is the default. The `readability` command reports function span and control-flow nesting using Python's AST. It supports project thresholds and CLI overrides. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
 
 ## 2. Core engineering principles
 
@@ -49,7 +49,7 @@ Likely responsibilities as the product develops include:
 
 Keep language-specific tools behind narrow adapters. The core should not need to understand every formatter's unique output format or command-line options.
 
-Python uses Ruff. Go, Java, JavaScript, and TypeScript formatting use gofmt, Google Java Format, and Biome. The Ruff adapter uses native configuration and passes source through stdin with caching disabled. The `check` operation disables fixes. Keep JSON diagnostics stable within their schema version. Document each readability rule's measurement and rationale. Use workflow-command escaping for GitHub annotations.
+Python uses Ruff. The other formatter integrations are gofmt, Google Java Format, Biome, and terraform fmt. The Ruff adapter uses native configuration and passes source through stdin with caching disabled. The `check` operation disables fixes. Keep JSON diagnostics stable within their schema version. Document each readability rule's measurement and rationale. Use workflow-command escaping for GitHub annotations.
 
 ## 4. Code quality and implementation practices
 
