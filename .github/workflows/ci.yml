@@ -37,6 +37,7 @@ jobs:
           uv run --locked codalume --version
           uv run --locked codalume --help
           uv run --locked codalume scan src
+          uv run --locked codalume check src --format json
 
       - name: Check formatting
         run: uv run --locked ruff format --check .
