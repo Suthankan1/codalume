@@ -1,12 +1,13 @@
 import json
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 from threading import Barrier, Event, Lock
 
 import pytest
 from typer.testing import CliRunner
 
-from codalume import diagnostics, ruff_adapter
+from codalume import diagnostics, ruff_adapter, tool_process
 from codalume.cli import app
 from codalume.source_io import MAX_SOURCE_BYTES, SourceError, read_source
 
@@ -274,3 +275,38 @@ def test_check_caps_in_flight_snapshots_and_cleans_up_on_error(tmp_path, monkeyp
     assert "Later file failed" not in result.stderr
     assert sorted(scheduled) == file_names[:4]
     assert sorted(finished) == file_names[:4]
+
+
+def test_parallel_ruff_releases_all_staging_files(tmp_path, monkeypatch):
+    original = tool_process.tempfile.TemporaryFile
+    lock = Lock()
+    active = 0
+    peak = 0
+    handles = []
+    for index in range(7):
+        put(tmp_path, f"file-{index}.py", "value = 1\n")
+
+    @contextmanager
+    def observe_staging(*args, **kwargs):
+        nonlocal active, peak
+        with original(*args, **kwargs) as handle:
+            with lock:
+                handles.append(handle)
+                active += 1
+                peak = max(peak, active)
+            try:
+                yield handle
+            finally:
+                with lock:
+                    active -= 1
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tool_process.tempfile, "TemporaryFile", observe_staging)
+        result = runner.invoke(app, ["check", str(tmp_path), "--isolated", "--format=json"])
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout)["diagnostics"] == []
+    assert 0 < peak <= 12
+    assert len(handles) == 21
+    assert active == 0
+    assert all(handle.closed for handle in handles)
