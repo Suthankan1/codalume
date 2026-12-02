@@ -53,6 +53,18 @@ def _check(entry: object, index: int) -> PlannedCheck:
     return PlannedCheck(language, CheckMode(mode))
 
 
+def validate_plan(plan: tuple[PlannedCheck, ...]) -> None:
+    """Require a bounded plan with each language operation listed at most once."""
+    if not 1 <= len(plan) <= _MAX_CHECKS:
+        raise PolicyError(f"An audit plan requires between 1 and {_MAX_CHECKS} checks.")
+    operations = set()
+    for check in plan:
+        key = (check.language, check.mode == CheckMode.isolated_lint)
+        if key in operations:
+            raise PolicyError(f"Repeated audit operation for {check.language}.")
+        operations.add(key)
+
+
 def load_policy(sources: SourceTree) -> tuple[PlannedCheck, ...]:
     """Load the single scoped policy using the same safeguards as source reads."""
     root = sources.repository or sources.root
@@ -76,10 +88,5 @@ def load_policy(sources: SourceTree) -> tuple[PlannedCheck, ...]:
         raise PolicyError(f".codalume.toml requires between 1 and {_MAX_CHECKS} checks.")
 
     plan = tuple(_check(entry, index) for index, entry in enumerate(entries, start=1))
-    operations = set()
-    for check in plan:
-        key = (check.language, check.mode == CheckMode.isolated_lint)
-        if key in operations:
-            raise PolicyError(f"Repeated audit operation for {check.language}.")
-        operations.add(key)
+    validate_plan(plan)
     return plan
