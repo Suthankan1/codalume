@@ -30,6 +30,8 @@ def test_capabilities_cover_supported_operations() -> None:
             (Language.go, "readability", "codalume-go-readability", True),
             (Language.javascript, "check --lint --isolated", "biome", False),
             (Language.typescript, "check --lint --isolated", "biome", False),
+            (Language.javascript, "readability", "biome", False),
+            (Language.typescript, "readability", "biome", False),
         }
     )
     assert len(CAPABILITIES) == len(expected)

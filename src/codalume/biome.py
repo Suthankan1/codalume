@@ -15,6 +15,7 @@ from codalume.tool_process import ToolOutputError, run_tool
 
 BIOME_EXECUTABLE = "biome"
 _LINT_VERSION = "2.6.9"
+_MINIMAL_CONFIG = '{"root":true}\n'
 
 
 class BiomeError(Exception):
@@ -22,7 +23,9 @@ class BiomeError(Exception):
 
 
 @contextmanager
-def isolated_biome_workspace(sources: SourceTree, action: str) -> Iterator[Path]:
+def isolated_biome_workspace(
+    sources: SourceTree, action: str, *, config: str = _MINIMAL_CONFIG
+) -> Iterator[Path]:
     """Create a minimal Biome configuration outside the selected project."""
     temp_root = Path(tempfile.gettempdir()).resolve()
     if temp_root.is_relative_to(sources.repository or sources.root):
@@ -32,7 +35,7 @@ def isolated_biome_workspace(sources: SourceTree, action: str) -> Iterator[Path]
         )
     with tempfile.TemporaryDirectory(dir=temp_root) as directory:
         cwd = Path(directory).resolve()
-        (cwd / "biome.json").write_text('{"root":true}\n', encoding="utf-8")
+        (cwd / "biome.json").write_text(config, encoding="utf-8")
         yield cwd
 
 
@@ -102,8 +105,10 @@ def _diagnostics(
         ) from exc
 
 
-def lint_biome(sources: SourceTree, language: Language) -> list[Diagnostic]:
-    """Lint bounded snapshots with the tested built-in Biome rules."""
+def lint_biome(
+    sources: SourceTree, language: Language, *, max_complexity: int | None = None
+) -> list[Diagnostic]:
+    """Lint bounded snapshots with defaults or only the opt-in complexity rule."""
     files = sources.files_for(language)
     if not files:
         return []
@@ -111,8 +116,13 @@ def lint_biome(sources: SourceTree, language: Language) -> list[Diagnostic]:
     if tool is None:
         raise BiomeError(f"Biome {_LINT_VERSION} is required. Put its executable on PATH.")
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("BIOME_")}
+    config = _MINIMAL_CONFIG
+    if max_complexity is not None:
+        rule = {"level": "error", "options": {"maxAllowedComplexity": max_complexity}}
+        rules = {"recommended": False, "complexity": {"noExcessiveCognitiveComplexity": rule}}
+        config = json.dumps({"root": True, "linter": {"rules": rules}})
     try:
-        with isolated_biome_workspace(sources, "lint") as cwd:
+        with isolated_biome_workspace(sources, "lint", config=config) as cwd:
             version = _run([tool, "--version"], cwd, env)
             if version.returncode or version.stdout.strip() != f"Version: {_LINT_VERSION}".encode():
                 raise BiomeError(f"Biome lint requires version {_LINT_VERSION}.")

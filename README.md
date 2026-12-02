@@ -44,7 +44,8 @@ Existing formatters and linters solve important parts of this problem. Codalume'
 - Discover supported source files in Git working trees and ordinary directories.
 - Check formatting, preview diffs, and explicitly write formatting changes with the local formatter for each supported language.
 - Report Python lint and offer safe Ruff fixes. Run built-in Biome lint for JavaScript and TypeScript in isolated mode.
-- Explain Python function span, nesting, and optional parameter counts. Measure Go parameter counts with the optional local helper.
+- Explain Python and Go function span, nesting, and parameter counts. Go uses the optional local helper.
+- Report opt-in JavaScript and TypeScript cognitive complexity with isolated Biome.
 - Report check and readability findings as text, versioned JSON, or GitHub Actions annotations.
 
 Semantic refactoring is deliberately separate from formatting and safe lint fixes. Any future AI-generated refactoring suggestions will be optional, opt-in, and subject to developer review. Codalume will not silently apply semantic changes.
@@ -471,6 +472,25 @@ table applies to Python. Existing v1 helpers support parameter counts
 and v2 helpers support parameter counts and spans. Rebuild the helper
 from a current checkout to request nesting. Text, JSON, GitHub output,
 and exit statuses follow the same reporting contract as other checks.
+
+### Review JavaScript and TypeScript cognitive complexity
+
+```sh
+codalume readability [PATH] --language javascript --max-complexity 15
+codalume readability [PATH] --language typescript --max-complexity 15 --format json
+```
+
+This opt-in check requires Biome 2.6.9 on PATH when matching files exist.
+It uses one isolated rule, `lint/complexity/noExcessiveCognitiveComplexity`,
+for JavaScript, JSX, TypeScript, and TSX. Choose a threshold from 1 to 254.
+Biome reports a finding only when the function's score exceeds the chosen
+threshold. For example, two nested conditionals score 3. The metric weights
+control flow and its nesting according to Biome's cognitive-complexity
+algorithm. [Biome rule reference](https://biomejs.dev/linter/rules/no-excessive-cognitive-complexity/javascript/)
+
+The check uses guarded snapshots and a generated configuration outside the
+repository. Findings and parse errors use the usual diagnostic formats and
+exit statuses.
 
 ### Audit a mixed-language directory
 

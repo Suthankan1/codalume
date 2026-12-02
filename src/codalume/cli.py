@@ -8,7 +8,7 @@ import typer
 
 from codalume import __version__
 from codalume.audit import audit_checks
-from codalume.biome import BiomeError
+from codalume.biome import BiomeError, lint_biome
 from codalume.capabilities import CAPABILITIES, tool_availability
 from codalume.checks import run_check
 from codalume.diagnostics import Diagnostic, DiagnosticLimitError, github_annotation
@@ -354,6 +354,8 @@ def fix(
 class ReadabilityLanguage(StrEnum):
     python = Language.python
     go = Language.go
+    javascript = Language.javascript
+    typescript = Language.typescript
 
 
 @app.command()
@@ -374,10 +376,30 @@ def readability(
     language: Annotated[
         ReadabilityLanguage, typer.Option(help="Language to analyze.")
     ] = ReadabilityLanguage.python,
+    max_complexity: Annotated[
+        int | None,
+        typer.Option(min=1, max=254, help="Opt-in Biome cognitive complexity limit for JS or TS."),
+    ] = None,
 ) -> None:
-    """Report function readability findings for Python or Go."""
+    """Report readability findings for Python, Go, JavaScript, or TypeScript."""
+    selected_language = Language(language)
     try:
-        if language == ReadabilityLanguage.go:
+        if max_complexity is not None and selected_language not in BIOME_LANGUAGES:
+            raise ReadabilityError("--max-complexity requires --language javascript or typescript.")
+        if selected_language in BIOME_LANGUAGES:
+            if max_complexity is None:
+                raise ReadabilityError(
+                    "JavaScript and TypeScript readability require --max-complexity."
+                )
+            if any(
+                limit is not None for limit in (max_function_lines, max_nesting, max_parameters)
+            ):
+                raise ReadabilityError(
+                    "JavaScript and TypeScript readability support --max-complexity."
+                )
+            sources = _sources(path)
+            findings = lint_biome(sources, selected_language, max_complexity=max_complexity)
+        elif language == ReadabilityLanguage.go:
             if max_parameters is None and max_function_lines is None and max_nesting is None:
                 raise ReadabilityError(
                     "Go readability requires an explicit --max-parameters, "
@@ -399,7 +421,7 @@ def readability(
                 max_parameters=max_parameters,
             )
             findings = analyze(sources, limits)
-    except (DiagnosticLimitError, ReadabilityError, SourceError) as exc:
+    except (BiomeError, DiagnosticLimitError, ReadabilityError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
     _report(findings, output, sources)
