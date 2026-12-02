@@ -65,7 +65,8 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 The versions above are verified for this candidate. Git is required when
 scanning a Git working tree. GitHub runs core checks with Python 3.11 on
 Linux, macOS, and Windows, plus a Linux compatibility job on Python 3.15.
-Linux CI exercises the full formatter suite and the optional Go helper.
+Linux CI exercises the full formatter suite. Each OS quality job builds
+and tests the optional Go helper.
 The seven formatters were also exercised locally on Apple Silicon macOS.
 Preview modes run wherever the corresponding tested tool is available.
 `--write` is supported on Linux and macOS.
