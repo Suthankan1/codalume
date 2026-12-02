@@ -68,6 +68,18 @@ jobs:
           chmod u+x "$formatter"
           echo "$formatter_dir" >> "$GITHUB_PATH"
 
+      - name: Set up Biome test executable
+        if: runner.os == 'Linux'
+        run: |
+          formatter_dir="$RUNNER_TEMP/codalume-test-tools"
+          formatter="$formatter_dir/biome"
+          mkdir -p "$formatter_dir"
+          curl --fail --silent --show-error --location --output "$formatter" \
+            https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.9/biome-linux-x64
+          printf '%s  %s\n' 5409e32eb17b47e0d1d9bbf213b749eba1f9c35d8b18fbd2ee55971157918a57 "$formatter" \
+            | sha256sum --check --strict
+          chmod u+x "$formatter"
+
       - name: Run tests
         run: uv run --locked pytest
 

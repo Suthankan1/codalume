@@ -7,8 +7,12 @@ from codalume.discovery import Language, SourceTree, executable
 from codalume.source_edit import SourceChange
 from codalume.source_io import read_snapshot
 
+_BIOME = ("biome", "format", "--colors=off")
+
 COMMANDS = {
     Language.go: ("gofmt",),
+    Language.javascript: _BIOME,
+    Language.typescript: _BIOME,
     Language.java: (
         "google-java-format",
         "--cleanup=false",
@@ -37,14 +41,17 @@ def propose_external_format(sources: SourceTree, language: Language) -> list[Sou
     env = {
         key: value
         for key, value in os.environ.items()
-        if key.upper() not in JAVA_STARTUP_ENV and not key.upper().startswith("GO")
+        if key.upper() not in JAVA_STARTUP_ENV and not key.upper().startswith(("GO", "BIOME_"))
     }
     changes = []
     for file in sources.files_for(language):
         before = read_snapshot(sources.root, file)
+        command = [tool, *arguments]
+        if name == "biome":
+            command.append(f"--stdin-file-path={sources.root / file}")
         try:
             result = subprocess.run(
-                [tool, *arguments],
+                command,
                 cwd=sources.root,
                 env=env,
                 input=before.content,
