@@ -58,7 +58,7 @@ uv run --locked codalume format src
 uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 ```
 
-Put Git, `gofmt`, `google-java-format`, and `biome` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0 and Biome 2.6.9 binaries. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS.
+Put Git, `gofmt`, `google-java-format`, and `biome` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0 and Biome 2.6.9 binaries. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS. See [CI and editor examples](docs/integrations.md) for using Codalume in another project.
 
 ## Before making a substantial change
 

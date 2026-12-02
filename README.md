@@ -101,7 +101,7 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 - [x] Add diff previews and explicit writes for formatting and safe lint fixes.
 - [x] Introduce explainable Python readability checks.
 - [ ] Expand language support.
-- [ ] Add richer GitHub Actions and IDE integrations.
+- [x] Add GitHub Actions annotations and a VS Code task example.
 - [ ] Explore optional, review-first AI suggestions.
 
 Roadmap items may change as the project is implemented and evaluated.
@@ -153,7 +153,7 @@ filesystem metadata and leave source files untouched.
 
 ### Check Python code
 
-`codalume check [PATH] [--format text|json]` lints the Python files selected by
+`codalume check [PATH] [--format text|json|github]` lints the Python files selected by
 discovery. Put Ruff on `PATH`. Development and CI install Ruff 0.17.6 from
 the lockfile. Ruff applies native configuration and exclusions, including
 nested settings and per-file ignores. Codalume passes source through stdin,
@@ -266,6 +266,12 @@ For a Git working tree, Codalume takes the nearest such settings table
 between the scan directory and the Git root. In an ordinary directory, it
 looks in the selected directory. CLI flags override individual settings.
 Readability uses the same JSON schema and exit statuses as `check`.
+
+### Use Codalume in CI or an editor
+
+`check` and `readability` support `--format github` for GitHub Actions
+annotations. See the [CI and editor examples](docs/integrations.md) for a
+workflow and a VS Code task that links diagnostics to source files.
 
 ### Run quality checks
 
