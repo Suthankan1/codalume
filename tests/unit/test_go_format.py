@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from codalume import go_adapter
+from codalume import external_formatter
 from codalume.cli import app
 from codalume.discovery import executable
 from codalume.source_edit import supports_write
@@ -70,7 +70,7 @@ def test_gofmt_error_preserves_original_files(tmp_path: Path) -> None:
 
 
 def test_go_format_reports_missing_tool(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(go_adapter, "executable", lambda _: None)
+    monkeypatch.setattr(external_formatter, "executable", lambda _: None)
     result = runner.invoke(app, ["format", str(tmp_path), "--language=go"])
     assert result.exit_code == 2
     assert "gofmt is required" in result.stderr

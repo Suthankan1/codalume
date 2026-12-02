@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** Codalume discovers Python and Go source files. It provides Python lint, formatting, safe fixes, and readability checks, plus Go formatting.
+> **Project status: Early development.** Codalume discovers Python, Go, and Java source files. It provides Python lint, safe fixes, and readability checks, plus formatting for all three languages.
 
 ## Why Codalume?
 
@@ -43,7 +43,7 @@ The initial implementation will focus on a small, well-tested set of integration
 | Stage | Language | Planned tools |
 | --- | --- | --- |
 | Initial | Python | Ruff |
-| Next | Java | Google Java Format and selected static-analysis tools |
+| Available | Java | Google Java Format |
 | Available | Go | gofmt formatting |
 | Later | JavaScript / TypeScript | Prettier or Biome, plus ESLint where appropriate |
 | Later | C# | dotnet format and .NET analyzers |
@@ -137,7 +137,7 @@ uv run --locked codalume check src --format json
 `codalume scan [PATH]` scans the current directory by default. The selected
 directory sets the scan boundary, including when it is a subdirectory of a Git
 working tree. It prints the language and relative path separated by a tab. It recognizes
-Python (`.py` and `.pyi`) and Go (`.go`), sorted by path. Paths containing control characters
+Python (`.py` and `.pyi`), Go (`.go`), and Java (`.java`), sorted by path. Paths containing control characters
 are JSON-quoted. An empty result is a successful scan. Invalid paths and
 discovery errors exit with status 2.
 
@@ -146,7 +146,7 @@ unignored untracked files, including Git's nested ignore rules, repository
 excludes, and global excludes. Ordinary directories use the same file-type
 and generated-directory filters. Git ignore rules apply in working trees.
 Discovery skips nested repositories, symlinks, and directories such as
-`.venv`, `node_modules`, `vendor`, `build`, and `dist`. Scans read local
+`.venv`, `node_modules`, `vendor`, `build`, `dist`, and Maven's `target`. Scans read local
 filesystem metadata and leave source files untouched.
 
 ### Check Python code
@@ -206,6 +206,21 @@ selected `.go` files through stdin and uses the same check, diff, and guarded
 write behavior as Python formatting. It uses standard `gofmt` output.
 Python remains the default language for `format` and powers `check`,
 `fix`, and `readability`.
+
+### Format Java code
+
+```bash
+codalume format [PATH] --language java
+codalume format [PATH] --language java --diff
+codalume format [PATH] --language java --write
+```
+
+Put the [Google Java Format 2.0.0](https://github.com/google/google-java-format/releases/tag/v2.0.0)
+executable on `PATH` as `google-java-format` (or `google-java-format.exe` on
+Windows). Codalume passes Java source through stdin and uses Google style
+with import changes, modifier reordering, syntax cleanups, and string and
+Javadoc reflow disabled. The same check, diff, and guarded write behavior
+applies.
 
 ### Review Python readability
 

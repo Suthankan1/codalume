@@ -55,6 +55,19 @@ jobs:
       - name: Run lint checks
         run: uv run --locked ruff check .
 
+      - name: Set up Google Java Format test executable
+        if: runner.os == 'Linux'
+        run: |
+          formatter_dir="$RUNNER_TEMP/codalume-test-tools"
+          formatter="$formatter_dir/google-java-format"
+          mkdir -p "$formatter_dir"
+          curl --fail --silent --show-error --location --output "$formatter" \
+            https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format_linux-x86-64
+          printf '%s  %s\n' c351f587e6dd1f11836be7296894ea2ab3bd91847dbd14101f4f04d390380fe9 "$formatter" \
+            | sha256sum --check --strict
+          chmod u+x "$formatter"
+          echo "$formatter_dir" >> "$GITHUB_PATH"
+
       - name: Run tests
         run: uv run --locked pytest
 

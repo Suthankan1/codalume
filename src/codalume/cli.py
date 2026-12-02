@@ -9,7 +9,7 @@ import typer
 from codalume import __version__
 from codalume.diagnostics import Diagnostic
 from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
-from codalume.go_adapter import GoFormatError, propose_go_format
+from codalume.external_formatter import ExternalFormatError, propose_external_format
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, lint, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
@@ -119,13 +119,13 @@ def _edit(
                 "Writing changes requires a platform with directory-descriptor support."
             )
         sources = _sources(path)
-        if language == Language.go:
-            changes = propose_go_format(sources)
-        else:
+        if language == Language.python:
             changes = propose_changes(sources, lint_fixes=lint_fixes)
+        else:
+            changes = propose_external_format(sources, language)
         if write:
             apply_changes(sources.root, changes)
-    except (GoFormatError, RuffError, SourceError) as exc:
+    except (ExternalFormatError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
