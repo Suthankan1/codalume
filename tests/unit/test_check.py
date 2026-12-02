@@ -14,7 +14,7 @@ runner = CliRunner()
 def put(root: Path, name: str, content: str) -> Path:
     file = root / name
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(content, encoding="utf-8")
+    file.write_bytes(content.encode("utf-8"))
     return file
 
 
