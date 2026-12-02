@@ -32,6 +32,7 @@ class ReadabilityError(Exception):
 class Limits:
     max_function_lines: int = 50
     max_nesting: int = 3
+    max_parameters: int | None = None
 
 
 def _read_settings(sources: SourceTree) -> dict[str, object]:
@@ -65,22 +66,30 @@ def _read_settings(sources: SourceTree) -> dict[str, object]:
 
 
 def load_limits(
-    sources: SourceTree, *, max_function_lines: int | None = None, max_nesting: int | None = None
+    sources: SourceTree,
+    *,
+    max_function_lines: int | None = None,
+    max_nesting: int | None = None,
+    max_parameters: int | None = None,
 ) -> Limits:
     settings = _read_settings(sources)
-    unknown = set(settings) - {"max-function-lines", "max-nesting"}
+    unknown = set(settings) - {"max-function-lines", "max-nesting", "max-parameters"}
     if unknown:
         raise ReadabilityError(f"Unknown readability setting {sorted(unknown)[0]!r}.")
     defaults = Limits()
     lines = settings.get("max-function-lines", defaults.max_function_lines)
     nesting = settings.get("max-nesting", defaults.max_nesting)
+    parameters = settings.get("max-parameters", defaults.max_parameters)
     if type(lines) is not int or lines < 1:
         raise ReadabilityError("max-function-lines must be an integer of at least 1.")
     if type(nesting) is not int or nesting < 0:
         raise ReadabilityError("max-nesting must be a nonnegative integer.")
+    if parameters is not None and (type(parameters) is not int or parameters < 0):
+        raise ReadabilityError("max-parameters must be a nonnegative integer.")
     return Limits(
         lines if max_function_lines is None else max_function_lines,
         nesting if max_nesting is None else max_nesting,
+        parameters if max_parameters is None else max_parameters,
     )
 
 
@@ -111,6 +120,16 @@ def _warning(file: Path, node: ast.stmt, code: str, message: str) -> Diagnostic:
     column = node.col_offset + 1
     return Diagnostic(
         file.as_posix(), node.lineno, column, node.lineno, column + 1, code, message, "warning"
+    )
+
+
+def _parameter_count(args: ast.arguments) -> int:
+    return (
+        len(args.posonlyargs)
+        + len(args.args)
+        + len(args.kwonlyargs)
+        + int(args.vararg is not None)
+        + int(args.kwarg is not None)
     )
 
 
@@ -160,6 +179,16 @@ def _analyze(file: Path, content: bytes, limits: Limits) -> Iterator[Diagnostic]
                 f"{limits.max_nesting}). "
                 "Consider guard clauses or extracting a nested operation.",
             )
+        if limits.max_parameters is not None:
+            count = _parameter_count(node.args)
+            if count > limits.max_parameters:
+                yield _warning(
+                    file,
+                    node,
+                    "PY003",
+                    f"Function {node.name!r} declares {count} parameters "
+                    f"(limit {limits.max_parameters}). Consider grouping closely related inputs.",
+                )
 
 
 def analyze(sources: SourceTree, limits: Limits) -> list[Diagnostic]:

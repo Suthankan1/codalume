@@ -21,6 +21,7 @@ The product direction is a Python modular monolith with a CLI-first interface. T
 - Integrate established formatters and linters rather than reimplementing their language-specific behaviour.
 - Keep deterministic formatting, safe lint fixes, and semantic refactoring as distinct operations.
 - Treat readability metrics as explainable signals, not universal judgments about code quality.
+- Keep the Python parameter-count rule opt-in through `max-parameters` in project settings or on the CLI.
 - Do not claim that a feature is supported until it is implemented and tested.
 
 ## 3. Architecture and technology

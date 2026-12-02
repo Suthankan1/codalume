@@ -236,12 +236,18 @@ def readability(
     max_nesting: Annotated[
         int | None, typer.Option(min=0, help="Maximum control-flow depth in a function.")
     ] = None,
+    max_parameters: Annotated[
+        int | None, typer.Option(min=0, help="Opt-in maximum declared parameters in a function.")
+    ] = None,
 ) -> None:
-    """Report Python function size and control-flow depth."""
+    """Report Python function size, control-flow depth, and optional parameter counts."""
     sources = _sources(path)
     try:
         limits = load_limits(
-            sources, max_function_lines=max_function_lines, max_nesting=max_nesting
+            sources,
+            max_function_lines=max_function_lines,
+            max_nesting=max_nesting,
+            max_parameters=max_parameters,
         )
         findings = analyze(sources, limits)
     except (DiagnosticLimitError, ReadabilityError, SourceError) as exc:
