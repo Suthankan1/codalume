@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Alpha candidate.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. Python also has lint checks, safe fixes, and readability analysis. Go has optional parameter-count findings. See the [changelog](CHANGELOG.md).
+> **Project status: Alpha candidate.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. It provides Python lint and safe fixes, isolated Biome lint, Python and optional Go readability, and mixed-language audit reports. See the [changelog](CHANGELOG.md).
 
 ## Try the alpha locally
 
@@ -54,7 +54,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Language | Local formatter | Diagnostics and fixes |
 | --- | --- | --- |
 | Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
-| Go | gofmt from the Go toolchain | Formatting diagnostics and optional parameter counts |
+| Go | gofmt from the Go toolchain | Formatting diagnostics and optional span, nesting, and parameter counts |
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
 | JavaScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
 | TypeScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |

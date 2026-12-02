@@ -36,6 +36,36 @@ with the local executables listed in the [support table](../README.md#language-s
 Record the verified Python and tool versions and the test totals. See the
 [changelog](../CHANGELOG.md) for the candidate's scope.
 
+## Verified local candidate
+
+The local `0.1.0a2` candidate was rebuilt from clean main revision
+`6c1546faf199448db6a7f3a39cca746384fb8b66`. Its
+[exact CI](https://github.com/Suthankan1/codalume/actions/runs/46967572437)
+passed on Linux, macOS, Windows, and the Linux Python 3.15 compatibility job.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `codalume_cli-0.1.0a2-py3-none-any.whl` | `cdb15edfce79fef86d068d5100c610a8af3decb012da24e919f899822c06e617` |
+| `codalume_cli-0.1.0a2.tar.gz` | `83f4498809b9c6e3da61424943f242cdae660ac9522e0d1b0d6996db864dbfa7` |
+
+A second build reproduced both archives byte for byte. The locked suite
+passed 251 tests without skips on each of CPython 3.11.18, 3.12.14, 3.13.5,
+3.14.7, and 3.15.2 on arm64 macOS 27.2.1. Local tools included uv 0.12.15,
+Ruff 0.17.6, Go and gofmt 1.26.0, Biome 2.6.9, Google Java Format 2.0.0,
+Terraform 1.16.3, and CSharpier 1.4.2. The optional Go helper was built from
+the candidate source with network acquisition disabled.
+
+Each archive was installed in an independent offline uv tool environment.
+Both passed an ordinary-directory audit and a mixed-language Git audit
+with JSON diagnostics and GitHub annotations. The smoke check verified
+doctor availability, discovery, all seven formatter previews and guarded
+writes, safe Ruff fixes, Go parameter counts, span and nesting, and exit
+statuses 0, 1, and 2. Source bytes and Git status were checked before the
+explicit write tests. Lock freshness, Ruff, gofmt, actionlint, Go helper
+tests, and CLI help and version also passed.
+
+The archives are for local candidate verification.
+
 ## Pinned public repository smoke checks
 
 With Git and the Go toolchain on PATH, run the opt-in smoke procedure from
