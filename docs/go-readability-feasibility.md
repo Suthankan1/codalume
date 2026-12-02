@@ -1,5 +1,8 @@
 # Go readability feasibility
 
+See the [optional helper distribution study](go-helper-distribution.md)
+for archive contents, local installation, and protocol verification.
+
 A useful first Go signal is the number of declared parameters on a named
 function or method. Enable it only when the user chooses a maximum. Count
 each name in a grouped declaration, one for each unnamed parameter, and
