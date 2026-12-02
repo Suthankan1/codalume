@@ -68,6 +68,7 @@ def test_java_parse_error_reports_file_and_leaves_source_alone(tmp_path: Path) -
 
 
 def test_java_requires_external_formatter(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "Sample.java").write_bytes(b"class Sample {}\n")
     monkeypatch.setattr(external_formatter, "executable", lambda _: None)
     result = runner.invoke(app, ["format", str(tmp_path), "--language=java"])
     assert result.exit_code == 2

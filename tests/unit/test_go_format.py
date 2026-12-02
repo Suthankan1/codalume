@@ -71,6 +71,7 @@ def test_gofmt_error_preserves_original_files(tmp_path: Path) -> None:
 
 
 def test_go_format_reports_missing_tool(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "sample.go").write_bytes(b"package demo\n")
     monkeypatch.setattr(external_formatter, "executable", lambda _: None)
     result = runner.invoke(app, ["format", str(tmp_path), "--language=go"])
     assert result.exit_code == 2

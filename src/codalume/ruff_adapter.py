@@ -88,10 +88,13 @@ def _verify_fix_safety(tool: str, root: Path, file: Path) -> None:
 def propose_changes(
     sources: SourceTree, *, lint_fixes: bool, isolated: bool = False
 ) -> list[SourceChange]:
+    files = sources.python_files
+    if not files:
+        return []
     tool = require_ruff()
     proposals = EditProposals()
     config = ("--isolated",) if isolated else ()
-    for file in sources.python_files:
+    for file in files:
         before = read_snapshot(sources.root, file)
         if lint_fixes:
             if not isolated:
@@ -147,11 +150,11 @@ def _normalize(file: Path, output: bytes, status: int) -> Iterator[Diagnostic]:
 
 
 def _lint(sources: SourceTree, *, isolated: bool) -> Generator[Diagnostic, None, None]:
-    tool = require_ruff()
-    config = ("--isolated",) if isolated else ()
     python_files = sources.python_files
     if not python_files:
         return
+    tool = require_ruff()
+    config = ("--isolated",) if isolated else ()
 
     def check(file: Path) -> subprocess.CompletedProcess[bytes]:
         return run_ruff(

@@ -191,6 +191,11 @@ Commands that read source content reject individual files larger than 8 MiB
 with exit status 2. The same limit applies to `pyproject.toml` when Codalume
 loads its readability settings. `scan` still lists eligible files of any size.
 
+When discovery finds no files in the selected language, analysis and edit
+commands return a clean result without looking up that language's executable.
+Directory discovery, argument validation, readability settings, and platform
+requirements for `--write` still apply.
+
 ### Check Python code
 
 `codalume check [PATH] [--format text|json|github]` lints the Python files selected by

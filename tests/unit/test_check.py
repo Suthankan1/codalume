@@ -97,6 +97,7 @@ def test_isolated_check_uses_ruff_defaults_with_invalid_project_config(tmp_path:
 
 
 def test_check_reports_missing_ruff(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "sample.py").write_bytes(b"import os\n")
     monkeypatch.setattr(ruff_adapter, "executable", lambda _: None)
     result = runner.invoke(app, ["check", str(tmp_path)])
     assert result.exit_code == 2

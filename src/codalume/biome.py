@@ -104,6 +104,9 @@ def _diagnostics(
 
 def lint_biome(sources: SourceTree, language: Language) -> list[Diagnostic]:
     """Lint bounded snapshots with the tested built-in Biome rules."""
+    files = sources.files_for(language)
+    if not files:
+        return []
     tool = executable(BIOME_EXECUTABLE)
     if tool is None:
         raise BiomeError(f"Biome {_LINT_VERSION} is required. Put its executable on PATH.")
@@ -124,7 +127,7 @@ def lint_biome(sources: SourceTree, language: Language) -> list[Diagnostic]:
             ]
 
             def findings() -> Iterator[Diagnostic]:
-                for file in sources.files_for(language):
+                for file in files:
                     staged = cwd / f"snapshot{file.suffix}"
                     staged.write_bytes(read_source(sources.root, file))
                     result = _run([*command, staged.name], cwd, env, file)
