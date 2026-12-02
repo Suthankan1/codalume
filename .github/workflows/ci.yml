@@ -123,3 +123,22 @@ jobs:
           uvx --no-config --from "./${wheels[0]}" codalume --version
           uvx --no-config --from "./${wheels[0]}" --with ruff==0.17.6 \
             codalume check src --format json
+
+  python-compatibility:
+    name: Python 3.15 compatibility
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON_DOWNLOADS: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.15"
+      - name: Run the locked suite on Python 3.15
+        run: |
+          uv sync --python 3.15 --locked --all-groups
+          uv run --locked python --version
+          uv run --locked pytest
