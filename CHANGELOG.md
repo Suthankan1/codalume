@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add TypeScript formatting diagnostics through `check --language typescript`.
 - Add JavaScript formatting diagnostics through `check --language javascript`.
 - Add Java formatting diagnostics through `check --language java`.
 

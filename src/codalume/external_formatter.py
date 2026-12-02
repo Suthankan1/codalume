@@ -45,6 +45,7 @@ _FORMAT_CHECK_CODES = {
     Language.go: "GO001",
     Language.java: "JAVA001",
     Language.javascript: "JS001",
+    Language.typescript: "TS001",
 }
 
 FILENAME_OPTIONS = {"biome": "--stdin-file-path", "csharpier": "--stdin-path"}
