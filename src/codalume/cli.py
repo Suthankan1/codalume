@@ -81,9 +81,13 @@ class CheckLanguage(StrEnum):
     go = Language.go
     java = Language.java
     javascript = Language.javascript
+    typescript = Language.typescript
 
 
-_FORMAT_LANGUAGE_NAMES = {CheckLanguage.javascript: "JavaScript"}
+_FORMAT_LANGUAGE_NAMES = {
+    CheckLanguage.javascript: "JavaScript",
+    CheckLanguage.typescript: "TypeScript",
+}
 
 
 IsolatedOption = Annotated[
@@ -104,7 +108,7 @@ def check(
         CheckLanguage, typer.Option(help="Language to check.")
     ] = CheckLanguage.python,
 ) -> None:
-    """Report Python lint findings or formatting findings for Go, Java, and JavaScript."""
+    """Report Python lint findings or formatting findings for the selected language."""
     sources = _sources(path)
     try:
         if language == CheckLanguage.python:

@@ -247,3 +247,66 @@ def test_javascript_check_tool_failure_has_no_partial_json(tmp_path: Path) -> No
     assert "biome failed on 'z.js'" in result.stderr
     assert first.read_bytes() == b"const x=1\n"
     assert last.read_bytes() == b"const = ;\n"
+
+
+@requires_biome
+def test_typescript_check_handles_ts_tsx_and_isolation(tmp_path: Path) -> None:
+    (tmp_path / "biome.json").write_text(
+        '{"files":{"includes":["**","!ignored.tsx"]},'
+        '"javascript":{"formatter":{"quoteStyle":"single"}}}',
+        encoding="utf-8",
+    )
+    source = tmp_path / "a sample.ts"
+    component = tmp_path / "view.tsx"
+    ignored = tmp_path / "ignored.tsx"
+    js = tmp_path / "app.js"
+    before = {
+        source: b"// Fixture\nconst name:string='value'\n",
+        component: b"// Fixture\nconst view=<span>Hello</span>\n",
+        ignored: b"const view=<span>Hello</span>\n",
+        js: b"const value=1\n",
+    }
+    for file, data in before.items():
+        file.write_bytes(data)
+    args = ["check", str(tmp_path), "--language=typescript"]
+
+    result = runner.invoke(app, [*args, "--format=json"])
+    assert result.exit_code == 1, result.stderr
+    findings = json.loads(result.stdout)["diagnostics"]
+    assert [(d["path"], d["code"], d["line"], d["column"]) for d in findings] == [
+        ("a sample.ts", "TS001", 2, 1),
+        ("view.tsx", "TS001", 2, 1),
+    ]
+    assert {file: file.read_bytes() for file in before} == before
+
+    before[source] = b"// Fixture\nconst name: string = 'value';\n"
+    before[component] = b"// Fixture\nconst view = <span>Hello</span>;\n"
+    source.write_bytes(before[source])
+    component.write_bytes(before[component])
+    clean = runner.invoke(app, args)
+    assert clean.exit_code == 0, clean.stderr
+    assert clean.stdout == "No TypeScript formatting findings.\n"
+
+    isolated = runner.invoke(app, [*args, "--isolated", "--format=json"])
+    assert isolated.exit_code == 1, isolated.stderr
+    assert [d["path"] for d in json.loads(isolated.stdout)["diagnostics"]] == [
+        "a sample.ts",
+        "ignored.tsx",
+    ]
+    assert {file: file.read_bytes() for file in before} == before
+
+
+@requires_biome
+def test_typescript_check_failure_has_no_partial_json(tmp_path: Path) -> None:
+    earlier = tmp_path / "a.ts"
+    later = tmp_path / "z.tsx"
+    earlier.write_bytes(b"const count:number=2\n")
+    later.write_bytes(b"const view=<;\n")
+
+    result = runner.invoke(app, ["check", str(tmp_path), "--language=typescript", "--format=json"])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "biome failed on 'z.tsx'" in result.stderr
+    assert earlier.read_bytes() == b"const count:number=2\n"
+    assert later.read_bytes() == b"const view=<;\n"
