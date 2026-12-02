@@ -1,0 +1,138 @@
+import os
+import stat
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from codalume.cli import app
+from codalume.discovery import discover
+from codalume.ruff_adapter import propose_changes
+from codalume.source_edit import apply_changes, supports_write
+from codalume.source_io import SourceError
+
+runner = CliRunner()
+requires_write = pytest.mark.skipif(not supports_write(), reason="write requires openat support")
+
+
+def test_format_check_and_diff_use_config_and_leave_source_unchanged(tmp_path: Path) -> None:
+    (tmp_path / "ruff.toml").write_text('[format]\nquote-style = "single"\n', encoding="utf-8")
+    source = tmp_path / "file.py"
+    source.write_bytes(b'x="test"')
+    check = runner.invoke(app, ["format", str(tmp_path)])
+    assert check.exit_code == 1
+    assert check.stdout == "Would change file.py\n"
+    diff = runner.invoke(app, ["format", str(tmp_path), "--diff"])
+    assert diff.exit_code == 1
+    assert "--- a/file.py\n+++ b/file.py\n" in diff.stdout
+    assert '-x="test"\n\\ No newline at end of file\n' in diff.stdout
+    assert "+x = 'test'\n" in diff.stdout
+    assert source.read_bytes() == b'x="test"'
+
+
+def test_format_reports_invalid_source_without_partial_preview(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_bytes(b"x=1\n")
+    (tmp_path / "z.py").write_bytes(b"def x(:\n")
+    result = runner.invoke(app, ["format", str(tmp_path), "--diff"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "z.py" in result.stderr
+
+
+@requires_write
+def test_format_write_only_changes_selected_files_and_preserves_mode(tmp_path: Path) -> None:
+    (tmp_path / "ruff.toml").write_text('exclude = ["skip.py"]\n', encoding="utf-8")
+    source = tmp_path / "file.py"
+    source.write_bytes(b"x=1\r\n")
+    source.chmod(0o750)
+    skipped = tmp_path / "skip.py"
+    skipped.write_bytes(b"y=2\n")
+    result = runner.invoke(app, ["format", str(tmp_path), "--write"])
+    assert result.exit_code == 0
+    assert result.stdout == "Updated 1 file.\n"
+    assert source.read_bytes() == b"x = 1\r\n"
+    assert stat.S_IMODE(source.stat().st_mode) == 0o750
+    assert skipped.read_bytes() == b"y=2\n"
+    assert not list(tmp_path.glob(".codalume-*.tmp"))
+    assert runner.invoke(app, ["format", str(tmp_path)]).exit_code == 0
+
+
+@requires_write
+def test_stale_edit_aborts_before_any_write(tmp_path: Path) -> None:
+    first = tmp_path / "a.py"
+    last = tmp_path / "z.py"
+    first.write_bytes(b"x=1\n")
+    last.write_bytes(b"x=2\n")
+    sources = discover(tmp_path)
+    changes = propose_changes(sources, lint_fixes=False)
+    last.write_bytes(b"x=3\n")
+
+    with pytest.raises(SourceError, match=r"z\.py.*updating 0 files.*Source changed"):
+        apply_changes(sources.root, changes)
+    assert first.read_bytes() == b"x=1\n"
+    assert last.read_bytes() == b"x=3\n"
+
+
+@requires_write
+def test_replacement_links_are_rejected(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    source = root / "file.py"
+    source.write_bytes(b"x=1\n")
+    outside = tmp_path / "outside.py"
+    outside.write_bytes(b"y=3\n")
+    sources = discover(root)
+    changes = propose_changes(sources, lint_fixes=False)
+    source.unlink()
+    source.symlink_to(outside)
+
+    with pytest.raises(SourceError, match="Source changed"):
+        apply_changes(sources.root, changes)
+    assert source.is_symlink()
+    assert outside.read_bytes() == b"y=3\n"
+
+    source.unlink()
+    os.link(outside, source)
+    with pytest.raises(SourceError, match="multiple hard links"):
+        apply_changes(sources.root, propose_changes(sources, lint_fixes=False))
+    assert outside.read_bytes() == b"y=3\n"
+
+
+def test_fix_uses_only_safe_lint_edits_and_does_not_format(tmp_path: Path) -> None:
+    (tmp_path / "ruff.toml").write_text("unsafe-fixes = true\n", encoding="utf-8")
+    source = tmp_path / "file.py"
+    before = b"import os\n\ndef func():\n    unused = 1\n    return  {'a': 'b'}\n"
+    source.write_bytes(before)
+    result = runner.invoke(app, ["fix", str(tmp_path), "--diff"])
+    assert result.exit_code == 1
+    assert "-import os" in result.stdout
+    assert "-    unused" not in result.stdout
+    assert "-    return" not in result.stdout
+    assert source.read_bytes() == before
+
+
+@requires_write
+def test_fix_write_applies_only_safe_edits(tmp_path: Path) -> None:
+    source = tmp_path / "file.py"
+    source.write_bytes(b"import os\nx=1\n")
+    result = runner.invoke(app, ["fix", str(tmp_path), "--write"])
+    assert result.exit_code == 0
+    assert source.read_bytes() == b"x=1\n"
+
+
+def test_fix_refuses_native_configuration_that_promotes_unsafe_edits(tmp_path: Path) -> None:
+    (tmp_path / "ruff.toml").write_text('[lint]\nextend-safe-fixes = ["F841"]\n', encoding="utf-8")
+    source = tmp_path / "file.py"
+    original = b"def func():\n    unused = 1\n"
+    source.write_bytes(original)
+    result = runner.invoke(app, ["fix", str(tmp_path), "--diff"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "lint.extend-safe-fixes" in result.stderr
+    assert source.read_bytes() == original
+
+
+def test_edit_modes_are_mutually_exclusive(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["format", str(tmp_path), "--diff", "--write"])
+    assert result.exit_code == 2
+    assert "Choose one" in result.stderr

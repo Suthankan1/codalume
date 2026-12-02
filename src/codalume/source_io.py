@@ -4,6 +4,7 @@ import os
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from codalume.discovery import is_link
@@ -11,6 +12,12 @@ from codalume.discovery import is_link
 
 class SourceError(Exception):
     """A source file could not be read safely."""
+
+
+@dataclass(frozen=True)
+class SourceSnapshot:
+    content: bytes
+    info: os.stat_result
 
 
 def fingerprint(info: os.stat_result) -> tuple[int, int, int, int, int, int]:
@@ -49,7 +56,7 @@ def _plain_file(path: Path) -> os.stat_result:
     return info
 
 
-def _read(fd: int, expected: os.stat_result | None = None) -> bytes:
+def _read(fd: int, expected: os.stat_result | None = None) -> SourceSnapshot:
     with os.fdopen(fd, "rb") as stream:
         before = os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode):
@@ -59,22 +66,31 @@ def _read(fd: int, expected: os.stat_result | None = None) -> bytes:
         content = stream.read()
         if fingerprint(before) != fingerprint(os.fstat(stream.fileno())):
             raise SourceError("Source changed while it was being read.")
-    return content
+    return SourceSnapshot(content, before)
 
 
-def read_source(root: Path, relative: Path) -> bytes:
+def read_snapshot_at(directory: int, name: str) -> SourceSnapshot:
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+    return _read(os.open(name, flags, dir_fd=directory))
+
+
+def read_snapshot(root: Path, relative: Path) -> SourceSnapshot:
     _validate(root, relative)
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     try:
         if os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW"):
             with parent_directory(root, relative) as directory:
-                return _read(os.open(relative.name, flags | os.O_NOFOLLOW, dir_fd=directory))
+                return read_snapshot_at(directory, relative.name)
 
         path = root / relative
         before = _plain_file(path)
-        content = _read(os.open(path, flags), expected=before)
+        snapshot = _read(os.open(path, flags), expected=before)
         if fingerprint(before) != fingerprint(_plain_file(path)):
             raise SourceError("Source changed while it was being read.")
-        return content
+        return snapshot
     except (OSError, SourceError) as exc:
         raise SourceError(f"Could not read {relative.as_posix()!r}: {exc}") from exc
+
+
+def read_source(root: Path, relative: Path) -> bytes:
+    return read_snapshot(root, relative).content
