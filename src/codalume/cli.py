@@ -165,36 +165,45 @@ def check(
         ReportFormat, typer.Option("--format", help="Diagnostic output format.")
     ] = ReportFormat.text,
     isolated: Annotated[
-        bool, typer.Option("--isolated", help="Use built-in Ruff or Biome settings.")
+        bool,
+        typer.Option(
+            "--isolated", help="Use built-in settings for Python, JavaScript or TypeScript."
+        ),
     ] = False,
     language: Annotated[
         CheckLanguage, typer.Option(help="Language to check.")
     ] = CheckLanguage.python,
     lint_rules: Annotated[
         bool,
-        typer.Option("--lint", help="Run built-in Biome lint rules for JavaScript or TypeScript."),
+        typer.Option(
+            "--lint", help="Lint JavaScript or TypeScript with Biome. Requires --isolated."
+        ),
     ] = False,
 ) -> None:
     """Report lint or formatting findings for the selected language."""
-    sources = _sources(path)
     selected_language = Language(language)
     try:
+        if lint_rules and (selected_language not in BIOME_LANGUAGES or not isolated):
+            raise BiomeError(
+                "Use --lint --isolated with --language javascript or --language typescript."
+            )
+        if (
+            isolated
+            and selected_language != Language.python
+            and selected_language not in BIOME_LANGUAGES
+        ):
+            raise SourceError(
+                "--isolated is only available for Python, JavaScript, and TypeScript checks."
+            )
+        sources = _sources(path)
         if lint_rules:
-            if selected_language not in BIOME_LANGUAGES or not isolated:
-                raise BiomeError(
-                    "Use --lint --isolated with --language javascript or --language typescript."
-                )
             findings = lint_biome(sources, selected_language)
             empty_message = "No Biome lint findings."
         elif language == CheckLanguage.python:
             findings = lint(sources, isolated=isolated)
             empty_message = "No lint findings."
         else:
-            findings = check_external_format(
-                sources,
-                selected_language,
-                isolated=isolated and selected_language in BIOME_LANGUAGES,
-            )
+            findings = check_external_format(sources, selected_language, isolated=isolated)
             name = _FORMAT_LANGUAGE_NAMES.get(language, language.value.capitalize())
             empty_message = f"No {name} formatting findings."
     except (BiomeError, DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
@@ -340,15 +349,16 @@ def readability(
     ] = ReadabilityLanguage.python,
 ) -> None:
     """Report function readability findings for Python or Go."""
-    sources = _sources(path)
     try:
         if language == ReadabilityLanguage.go:
             if max_parameters is None:
                 raise ReadabilityError("Go readability requires an explicit --max-parameters.")
             if max_function_lines is not None or max_nesting is not None:
                 raise ReadabilityError("Go readability supports the --max-parameters threshold.")
+            sources = _sources(path)
             findings = analyze_go(sources, max_parameters)
         else:
+            sources = _sources(path)
             limits = load_limits(
                 sources,
                 max_function_lines=max_function_lines,
