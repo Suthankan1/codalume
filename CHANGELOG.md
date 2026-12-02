@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add JavaScript formatting diagnostics through `check --language javascript`.
 - Add Java formatting diagnostics through `check --language java`.
 
 ## 0.1.0a2

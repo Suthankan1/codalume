@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import tempfile
@@ -161,3 +162,88 @@ def test_biome_inherited_style_depends_on_configuration_mode(tmp_path):
     assert "+const name = 'test';" in native.stdout
     assert '+const name = "test";' in isolated.stdout
     assert source.read_bytes() == b'const name="test"'
+
+
+@requires_biome
+def test_javascript_check_output_and_native_exclusion(tmp_path: Path) -> None:
+    (tmp_path / "biome.json").write_text(
+        '{"files":{"includes":["**","!ignored.js"]},'
+        '"javascript":{"formatter":{"quoteStyle":"single"}}}',
+        encoding="utf-8",
+    )
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    source = nested / "app script.js"
+    ignored = tmp_path / "ignored.js"
+    before = b'// Fixture\nconst item={key:"value"}\n'
+    source.write_bytes(before)
+    ignored.write_bytes(before)
+    (tmp_path / "typed.ts").write_bytes(b"const value:number=2\n")
+    args = ["check", str(tmp_path), "--language=javascript"]
+    message = (
+        "File needs biome formatting. Preview it with codalume format --language javascript --diff."
+    )
+
+    text = runner.invoke(app, args)
+    assert text.exit_code == 1, text.stderr
+    assert text.stdout == f"nested/app script.js:2:1 JS001 {message}\n"
+    report = runner.invoke(app, [*args, "--format=json"])
+    assert report.exit_code == 1, report.stderr
+    assert json.loads(report.stdout) == {
+        "schema_version": 1,
+        "diagnostics": [
+            {
+                "path": "nested/app script.js",
+                "line": 2,
+                "column": 1,
+                "end_line": 2,
+                "end_column": 1,
+                "code": "JS001",
+                "message": message,
+                "severity": "warning",
+            }
+        ],
+    }
+    github = runner.invoke(app, [*args, "--format=github"])
+    assert github.exit_code == 1, github.stderr
+    assert (
+        github.stdout
+        == f"::warning file=nested/app script.js,line=2,col=1,title=JS001::{message}\n"
+    )
+    assert source.read_bytes() == ignored.read_bytes() == before
+
+    formatted = b"// Fixture\nconst item = { key: 'value' };\n"
+    source.write_bytes(formatted)
+    native_clean = runner.invoke(app, args)
+    assert native_clean.exit_code == 0, native_clean.stderr
+    assert native_clean.stdout == "No JavaScript formatting findings.\n"
+    isolated = runner.invoke(app, [*args, "--isolated", "--format=json"])
+    assert isolated.exit_code == 1, isolated.stderr
+    assert [d["path"] for d in json.loads(isolated.stdout)["diagnostics"]] == [
+        "ignored.js",
+        "nested/app script.js",
+    ]
+    assert source.read_bytes() == formatted
+    assert ignored.read_bytes() == before
+
+
+def test_javascript_check_requires_biome(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(external_formatter, "executable", lambda _: None)
+    result = runner.invoke(app, ["check", str(tmp_path), "--language=javascript", "--format=json"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "biome is required" in result.stderr
+
+
+@requires_biome
+def test_javascript_check_tool_failure_has_no_partial_json(tmp_path: Path) -> None:
+    first = tmp_path / "a.js"
+    last = tmp_path / "z.js"
+    first.write_bytes(b"const x=1\n")
+    last.write_bytes(b"const = ;\n")
+    result = runner.invoke(app, ["check", str(tmp_path), "--language=javascript", "--format=json"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "biome failed on 'z.js'" in result.stderr
+    assert first.read_bytes() == b"const x=1\n"
+    assert last.read_bytes() == b"const = ;\n"
