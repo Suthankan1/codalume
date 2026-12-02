@@ -379,6 +379,27 @@ checkout. `format --isolated` can also bypass project Biome settings for
 JavaScript and TypeScript. Tool processes still run with the current user's
 permissions.
 
+Codalume resolves executables from absolute directories on `PATH`. Choose
+directories you trust, including any wrappers they contain. Native Ruff
+resolves settings for the real source filename and can inherit another file
+through `extend`. Biome supports shared configurations and plugin declarations.
+Review referenced configuration and dependencies when using native settings.
+[Ruff configuration](https://docs.astral.sh/ruff/configuration/) ·
+[Biome configuration](https://biomejs.dev/reference/configuration/)
+
+In isolated mode Ruff still receives the real filename and runs in the selected
+directory. Isolated Biome receives a synthetic filename with the same extension
+and an explicit minimal configuration in a temporary directory outside the Git
+working tree or selected ordinary directory. If the system temporary directory
+is inside that tree, choose an external temporary directory before running
+isolated Biome. Both modes use the normal Codalume discovery rules.
+
+The adapters remove `RUFF_*` or `BIOME_*` environment overrides for their
+respective tools. Other inherited environment variables may remain visible.
+Filesystem access and network availability follow the permissions of the
+native process. For jobs requiring offline execution, enforce network
+restrictions in the runner environment.
+
 Each native tool invocation has a 30-second deadline. Codalume checks output
 size during execution and fails with status 2 if a tool emits more than 32 MiB
 on stdout or 1 MiB on stderr. It buffers tool input and output in private local
