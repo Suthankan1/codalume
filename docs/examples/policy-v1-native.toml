@@ -1,0 +1,13 @@
+version = 1
+
+[[checks]]
+language = "python"
+mode = "native"
+
+[[checks]]
+language = "typescript"
+mode = "isolated"
+
+[[checks]]
+language = "typescript"
+mode = "isolated-lint"
