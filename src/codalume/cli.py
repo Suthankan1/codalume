@@ -7,19 +7,19 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
-from codalume.biome import BiomeError, lint_biome
+from codalume.biome import BiomeError
 from codalume.capabilities import CAPABILITIES, tool_availability
+from codalume.checks import run_check
 from codalume.diagnostics import Diagnostic, DiagnosticLimitError, github_annotation
 from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
 from codalume.external_formatter import (
     BIOME_LANGUAGES,
     ExternalFormatError,
-    check_external_format,
     propose_external_format,
 )
 from codalume.go_readability import analyze_go
 from codalume.readability import ReadabilityError, analyze, load_limits
-from codalume.ruff_adapter import RuffError, lint, propose_changes
+from codalume.ruff_adapter import RuffError, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
 from codalume.source_io import SourceError
 
@@ -146,13 +146,6 @@ class CheckLanguage(StrEnum):
     csharp = Language.csharp
 
 
-_FORMAT_LANGUAGE_NAMES = {
-    CheckLanguage.javascript: "JavaScript",
-    CheckLanguage.typescript: "TypeScript",
-    CheckLanguage.csharp: "C#",
-}
-
-
 IsolatedOption = Annotated[
     bool, typer.Option("--isolated", help="Ignore Ruff configuration files.")
 ]
@@ -196,16 +189,9 @@ def check(
                 "--isolated is only available for Python, JavaScript, and TypeScript checks."
             )
         sources = _sources(path)
-        if lint_rules:
-            findings = lint_biome(sources, selected_language)
-            empty_message = "No Biome lint findings."
-        elif language == CheckLanguage.python:
-            findings = lint(sources, isolated=isolated)
-            empty_message = "No lint findings."
-        else:
-            findings = check_external_format(sources, selected_language, isolated=isolated)
-            name = _FORMAT_LANGUAGE_NAMES.get(language, language.value.capitalize())
-            empty_message = f"No {name} formatting findings."
+        findings, empty_message = run_check(
+            sources, selected_language, isolated=isolated, lint_rules=lint_rules
+        )
     except (BiomeError, DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
