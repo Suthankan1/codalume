@@ -39,6 +39,7 @@ class Language(StrEnum):
     javascript = "javascript"
     typescript = "typescript"
     terraform = "terraform"
+    csharp = "csharp"
 
 
 _FILE_LANGUAGES = {
@@ -56,6 +57,8 @@ _FILE_LANGUAGES = {
     ".mts": Language.typescript,
     ".tf": Language.terraform,
     ".tfvars": Language.terraform,
+    ".cs": Language.csharp,
+    ".csx": Language.csharp,
 }
 
 
@@ -183,11 +186,14 @@ def _walk(root: Path) -> set[Path]:
 
 
 def _is_source_file(root: Path, relative: Path) -> bool:
-    if relative.anchor or ".." in relative.parts or language_of(relative) is None:
+    language = language_of(relative)
+    if relative.anchor or ".." in relative.parts or language is None:
         return False
     parent = root
     try:
         for part in relative.parts[:-1]:
+            if language == Language.csharp and part in {"bin", "obj"}:
+                return False
             parent /= part
             info = parent.lstat()
             if part in SKIP_DIRECTORIES or is_link(info) or not stat.S_ISDIR(info.st_mode):

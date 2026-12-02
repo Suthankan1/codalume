@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, and Terraform sources. Python also has lint checks, safe fixes, and readability analysis.
+> **Project status: Early development.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. Python also has lint checks, safe fixes, and readability analysis.
 
 ## Why Codalume?
 
@@ -36,20 +36,19 @@ The product is planned to grow into a command-line tool with these capabilities:
 
 Semantic refactoring is deliberately separate from formatting and safe lint fixes. Any future AI-generated refactoring suggestions will be optional, opt-in, and subject to developer review. Codalume will not silently apply semantic changes.
 
-## Planned language rollout
+## Language support
 
-The initial implementation will focus on a small, well-tested set of integrations:
-
-| Stage | Language | Planned tools |
+| Language | Formatter | Additional checks |
 | --- | --- | --- |
-| Initial | Python | Ruff |
-| Available | Java | Google Java Format |
-| Available | Go | gofmt formatting |
-| Available | JavaScript / TypeScript | Biome formatting |
-| Later | C# | dotnet format and .NET analyzers |
-| Available | Terraform | terraform fmt |
+| Python | Ruff | Ruff lint and safe fixes, AST readability |
+| Go | gofmt | |
+| Java | Google Java Format | |
+| JavaScript / TypeScript | Biome | |
+| C# | CSharpier | |
+| Terraform | terraform fmt | |
 
-The exact integrations and supported versions will be documented as they are implemented. Codalume will respect project-specific tool configuration wherever possible.
+Each formatter is a local executable. See the command sections below for
+tested versions and tool configuration.
 
 ## Design principles
 
@@ -100,7 +99,7 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 - [x] Add normalized lint diagnostics and JSON reporting.
 - [x] Add diff previews and explicit writes for formatting and safe lint fixes.
 - [x] Introduce explainable Python readability checks.
-- [ ] Expand language support.
+- [x] Add Go, Java, JavaScript, TypeScript, Terraform, and C# formatting.
 - [x] Add GitHub Actions annotations and a VS Code task example.
 - [ ] Explore optional, review-first AI suggestions.
 
@@ -136,11 +135,11 @@ uv run --locked codalume check src --format json
 
 `codalume scan [PATH]` scans the current directory by default. The selected
 directory sets the scan boundary, including when it is a subdirectory of a Git
-working tree. It prints the language and relative path separated by a tab. It recognizes
-Python (`.py`, `.pyi`), Go (`.go`), Java (`.java`), JavaScript
-(`.js`, `.jsx`, `.cjs`, `.mjs`), TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`), and Terraform
-(`.tf`, `.tfvars`). The output is sorted by path. Paths containing control characters
-are JSON-quoted. An empty result is a successful scan. Invalid paths and
+working tree. It prints the language and relative path separated by a tab.
+It recognizes Python (`.py`, `.pyi`), Go (`.go`), Java (`.java`), JavaScript
+(`.js`, `.jsx`, `.cjs`, `.mjs`), TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`), Terraform (`.tf`,
+`.tfvars`), and C# (`.cs`, `.csx`). The output is sorted by path. Paths containing
+control characters are JSON-quoted. An empty result is a successful scan. Invalid paths and
 discovery errors exit with status 2.
 
 In a Git working tree, Git must be on `PATH`. Codalume includes tracked and
@@ -148,8 +147,8 @@ unignored untracked files, including Git's nested ignore rules, repository
 excludes, and global excludes. Ordinary directories use the same file-type
 and generated-directory filters. Git ignore rules apply in working trees.
 Discovery skips nested repositories, symlinks, and directories such as
-`.venv`, `node_modules`, `vendor`, `build`, `dist`, Maven's `target`, and Terraform's `.terraform`. Scans read local
-filesystem metadata and leave source files untouched.
+`.venv`, `node_modules`, `vendor`, `build`, `dist`, Maven's `target`, and Terraform's
+`.terraform`. Scans read local filesystem metadata and leave source files untouched.
 
 ### Check Python code
 
@@ -249,6 +248,19 @@ Put [Terraform](https://developer.hashicorp.com/terraform/cli/commands/fmt) on
 through stdin. The formatter uses the installed Terraform version's style and
 needs no initialization or provider installation. Codalume's normal discovery
 excludes apply, including downloaded modules under `.terraform`.
+
+### Format C# code
+
+```bash
+codalume format [PATH] --language csharp --diff
+codalume format [PATH] --language csharp --write
+```
+
+Put [CSharpier 1.4.2](https://csharpier.com/docs/Installation) on `PATH`.
+Codalume passes `.cs` and `.csx` snapshots through stdin with their filenames,
+so CSharpier can read the project's settings and ignore rules. Discovery skips
+.NET build directories `bin` and `obj` for C# files. CSharpier skips generated
+sources and compares syntax trees before returning formatting changes.
 
 ### Review Python readability
 
