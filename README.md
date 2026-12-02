@@ -4,22 +4,43 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Alpha candidate.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. It provides Python lint and safe fixes, isolated Biome lint, Python and optional Go readability, and mixed-language audit reports. See the [changelog](CHANGELOG.md).
+> **Project status: Public alpha.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. It also supports Python lint and safe fixes, isolated Biome lint, language-specific readability checks, and mixed-language audit reports. See the [changelog](CHANGELOG.md).
 
-## Try the alpha locally
+## Install the alpha
 
-Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/). From a checkout,
-build the wheel and run it in an isolated tool environment. These commands
-run in your checkout. To check another project, pass its directory to `check`.
+Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Codalume's
+first public alpha is available from [GitHub Releases][alpha-release].
 
 ```bash
-uv build
-wheel="$PWD/dist/codalume_cli-0.1.0a2-py3-none-any.whl"
-uvx --no-config --from "$wheel" codalume --version
-uvx --no-config --from "$wheel" --with ruff==0.17.6 codalume check src
+wheel="https://github.com/Suthankan1/codalume/releases/download/v0.1.0-alpha.3/codalume_cli-0.1.0a3-py3-none-any.whl"
+uv tool install "$wheel"
+uv tool install 'ruff==0.17.6'
 ```
 
-See [local alpha verification](docs/release.md) for the build and smoke checks.
+Add uv's tool directory to PATH if uv prompts you to do so. Ruff is used by
+the Python examples below. Install other native tools as needed for your
+languages. Download `SHA256SUMS` alongside the archives from the release
+page to verify them. See the [build and verification guide](docs/release.md).
+
+## Quick start
+
+From the directory you want to inspect:
+
+```bash
+codalume --version
+codalume doctor
+codalume scan .
+codalume check .
+codalume audit . --check python --check go --format json
+codalume format . --diff
+codalume fix . --diff
+```
+
+Use an explicit `format --write` or `fix --write` after reviewing the diff
+and making a source-control checkpoint. Guarded writes are available on
+Linux and macOS. The Go check requires `gofmt` when Go files are in scope.
+
+[alpha-release]: https://github.com/Suthankan1/codalume/releases/tag/v0.1.0-alpha.3
 
 ## Why Codalume?
 
@@ -62,7 +83,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | C# | CSharpier 1.4.2 | C# formatting diagnostics |
 | Terraform | Terraform 1.16.3 | Terraform formatting diagnostics |
 
-The versions above are verified for this candidate. Git is required when
+The versions above are verified for this alpha. Git is required when
 scanning a Git working tree. GitHub runs core checks with Python 3.11 on
 Linux, macOS, and Windows, plus a Linux compatibility job on Python 3.15.
 Linux CI exercises the full formatter suite. Each OS quality job builds

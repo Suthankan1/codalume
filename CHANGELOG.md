@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a3 · 2026-12-03
+
+First public alpha, distributed through GitHub Releases as `v0.1.0-alpha.3`.
 
 - Add opt-in UTF-16 diagnostic columns through `--format json-v2`.
 - Add a read-only `codalume audit` command for explicit mixed-language checks.

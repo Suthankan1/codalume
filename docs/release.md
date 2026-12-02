@@ -1,7 +1,12 @@
-# Local alpha verification
+# Alpha release verification
 
-Build from a clean checkout of the candidate commit. The alpha suffix
-identifies the local candidate. In the verification record, include the
+The public alpha uses Git tag `v0.1.0-alpha.3` and Python version `0.1.0a3`.
+Download the archives and `SHA256SUMS` from the
+[GitHub pre-release](https://github.com/Suthankan1/codalume/releases/tag/v0.1.0-alpha.3).
+In the download directory, run `shasum -a 256 -c SHA256SUMS` before
+installing the wheel or source distribution.
+
+Build from a clean checkout of the intended tag revision. Include the
 full commit SHA, the Actions run for that SHA, and both archive checksums.
 
 ```bash
@@ -11,6 +16,10 @@ uv sync --locked --all-groups
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked pytest
+uv run --locked codalume --version
+uv run --locked codalume --help
+uv run --locked codalume doctor
+uv run --locked codalume doctor --format json
 uv build
 ```
 
@@ -18,13 +27,13 @@ Install the wheel and source distribution in isolated tool environments.
 Use absolute archive paths when checking another project.
 
 ```bash
-wheel="$PWD/dist/codalume_cli-0.1.0a2-py3-none-any.whl"
-sdist="$PWD/dist/codalume_cli-0.1.0a2.tar.gz"
-shasum -a 256 "$wheel" "$sdist"
-uvx --no-config --from "$wheel" codalume --version
-uvx --no-config --from "$wheel" --with ruff==0.17.6 codalume check src --format json
-uvx --no-config --from "$sdist" codalume --version
-uvx --no-config --from "$sdist" --with ruff==0.17.6 codalume check src --format json
+wheel="$PWD/dist/codalume_cli-0.1.0a3-py3-none-any.whl"
+sdist="$PWD/dist/codalume_cli-0.1.0a3.tar.gz"
+(cd dist && shasum -a 256 "codalume_cli-0.1.0a3-py3-none-any.whl" "codalume_cli-0.1.0a3.tar.gz" > SHA256SUMS)
+uvx --isolated --no-config --from "$wheel" codalume --version
+uvx --isolated --no-config --from "$wheel" --with ruff==0.17.6 codalume check src --format json
+uvx --isolated --no-config --from "$sdist" codalume --version
+uvx --isolated --no-config --from "$sdist" --with ruff==0.17.6 codalume check src --format json
 ```
 
 In a disposable checkout, check that `scan` lists only expected files. Check
@@ -36,7 +45,7 @@ with the local executables listed in the [support table](../README.md#language-s
 Record the verified Python and tool versions and the test totals. See the
 [changelog](../CHANGELOG.md) for the candidate's scope.
 
-## Verified local candidate
+## Earlier local candidate
 
 The local `0.1.0a2` candidate was rebuilt from clean main revision
 `6c1546faf199448db6a7f3a39cca746384fb8b66`. Its
@@ -64,7 +73,17 @@ statuses 0, 1, and 2. Source bytes and Git status were checked before the
 explicit write tests. Lock freshness, Ruff, gofmt, actionlint, Go helper
 tests, and CLI help and version also passed.
 
-The archives are for local candidate verification.
+The `0.1.0a2` archives were used for local verification.
+
+## Future PyPI distribution
+
+GitHub Releases hosts the public alpha. For a future PyPI release, confirm
+ownership of `codalume-cli` or set up a pending publisher if PyPI accepts
+the name. Use a dedicated GitHub Actions publication workflow and protected
+environment with PyPI Trusted Publishing. Publish the same verified tag's
+artifacts through short-lived OIDC credentials after approval. Keep release
+build and test jobs separate from the publication job.
+[PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
 
 ## Pinned public repository smoke checks
 
