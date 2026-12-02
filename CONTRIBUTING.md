@@ -30,27 +30,28 @@ Questions and design discussions are welcome. Please search existing issues befo
 ```bash
 git clone https://github.com/Suthankan1/codalume.git
 cd codalume
-uv sync --all-groups
+uv sync --locked --all-groups
 ```
 
-The first sync creates `uv.lock` if it does not exist. Commit the lockfile so contributors and CI use the same resolved dependencies.
+Run `uv lock` when changing dependency declarations and commit the updated lockfile with the change.
 
 ### Available checks
 
 Run these commands from the repository root:
 
 ```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
+uv lock --check
+uv run --locked pytest
+uv run --locked ruff check .
+uv run --locked ruff format --check .
 uv build
 ```
 
 Smoke-test the current CLI:
 
 ```bash
-uv run codalume --version
-uv run codalume --help
+uv run --locked codalume --version
+uv run --locked codalume --help
 ```
 
 The CLI currently supports only its help and version options. Do not assume repository scanning or formatting commands are available yet.

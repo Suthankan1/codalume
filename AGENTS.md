@@ -70,13 +70,14 @@ Initial language rollout is planned to begin with Python and Ruff, then Java and
 - Tests must not depend on a developer's private files, credentials, or an uncontrolled network service.
 - Use temporary directories and controlled fixtures for filesystem tests.
 - Run the project checks from the repository root using the commands configured in `pyproject.toml`:
-  - `uv sync --all-groups` — install the project and all development dependency groups.
-  - `uv run pytest` — run the test suite.
-  - `uv run ruff check .` — run lint checks.
-  - `uv run ruff format --check .` — verify formatting without modifying files.
+  - `uv sync --locked --all-groups` — install the project and all development dependency groups.
+  - `uv lock --check` — verify the committed lockfile is current.
+  - `uv run --locked pytest` — run the test suite.
+  - `uv run --locked ruff check .` — run lint checks.
+  - `uv run --locked ruff format --check .` — verify formatting without modifying files.
   - `uv build` — build source and wheel distributions.
-  - `uv run codalume --version` and `uv run codalume --help` — smoke-test the installed CLI.
-- The first `uv sync` creates `uv.lock` if it is absent. Keep the lockfile committed so local development and CI share a reproducible dependency resolution.
+  - `uv run --locked codalume --version` and `uv run --locked codalume --help` — smoke-test the installed CLI.
+- Run `uv lock` when updating dependencies. Commit the lockfile with the dependency changes so local development and CI share the same resolution.
 - Run the narrowest relevant checks first, followed by broader checks when appropriate.
 - Report which checks were run and any that could not be run.
 

@@ -117,16 +117,16 @@ Roadmap items may change as the project is implemented and evaluated.
 ```bash
 git clone https://github.com/Suthankan1/codalume.git
 cd codalume
-uv sync --all-groups
+uv sync --locked --all-groups
 ```
 
-On the first sync, uv resolves the project and development dependencies and creates a `uv.lock` lockfile. Keep that lockfile under version control when contributing so contributors and CI can use a consistent dependency resolution.
+The committed `uv.lock` gives contributors and CI the same dependency resolution. Run `uv lock` and include the updated lockfile when changing dependency declarations.
 
 ### Run the CLI
 
 ```bash
-uv run codalume --version
-uv run codalume --help
+uv run --locked codalume --version
+uv run --locked codalume --help
 ```
 
 The current CLI foundation supports these two options only. Scanning and formatting commands will be added in later milestones.
@@ -134,9 +134,10 @@ The current CLI foundation supports these two options only. Scanning and formatt
 ### Run quality checks
 
 ```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
+uv lock --check
+uv run --locked pytest
+uv run --locked ruff check .
+uv run --locked ruff format --check .
 uv build
 ```
 
