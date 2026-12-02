@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from codalume import external_formatter
+from codalume import external_formatter, source_edit
 from codalume.cli import app
 from codalume.discovery import executable
 from codalume.source_edit import supports_write
@@ -117,3 +117,22 @@ def test_go_check_operational_errors_emit_no_partial_report(tmp_path: Path) -> N
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "gofmt failed on 'z.go'" in result.stderr
+
+
+@requires_gofmt
+def test_go_check_streaming_preserves_the_aggregate_proposal_budget(tmp_path, monkeypatch):
+    original = b"package demo\n\nvar value=1\n"
+    formatted = b"package demo\n\nvar value = 1\n"
+    files = [tmp_path / name for name in ("a.go", "z.go")]
+    for file in files:
+        file.write_bytes(original)
+    budget = 2 * (len(original) + len(formatted)) - 1
+    monkeypatch.setattr(source_edit, "_MAX_CHANGE_BYTES", budget)
+
+    result = runner.invoke(app, ["check", str(tmp_path), "--language=go", "--format=json"])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "Edit proposals exceed" in result.stderr
+    assert "at 'z.go'" in result.stderr
+    assert all(file.read_bytes() == original for file in files)

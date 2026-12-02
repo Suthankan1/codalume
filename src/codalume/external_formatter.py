@@ -2,7 +2,8 @@
 
 import os
 import subprocess
-from contextlib import nullcontext
+from collections.abc import Generator, Iterator
+from contextlib import closing, nullcontext
 from io import BytesIO
 from itertools import zip_longest
 from pathlib import Path
@@ -72,6 +73,12 @@ class ExternalFormatError(Exception):
 def propose_external_format(
     sources: SourceTree, language: Language, *, isolated: bool = False
 ) -> list[SourceChange]:
+    return list(_external_format_proposals(sources, language, isolated=isolated))
+
+
+def _external_format_proposals(
+    sources: SourceTree, language: Language, *, isolated: bool
+) -> Generator[SourceChange, None, None]:
     name, *arguments = COMMANDS[language]
     tool = executable(name)
     if tool is None:
@@ -94,7 +101,7 @@ def propose_external_format(
         with workspace as cwd:
             if isolated:
                 arguments.extend(("--config-path", str(cwd / "biome.json")))
-            return _format_sources(sources, language, [tool, *arguments], env, cwd)
+            yield from _format_sources(sources, language, [tool, *arguments], env, cwd)
     except BiomeError as exc:
         raise ExternalFormatError(str(exc)) from exc
     except OSError as exc:
@@ -103,7 +110,7 @@ def propose_external_format(
 
 def _format_sources(
     sources: SourceTree, language: Language, command: list[str], env: dict[str, str], cwd: Path
-) -> list[SourceChange]:
+) -> Iterator[SourceChange]:
     name = COMMANDS[language][0]
     proposals = EditProposals()
     for file in sources.files_for(language):
@@ -134,8 +141,7 @@ def _format_sources(
             # CSharpier emits no bytes for ignored or generated files.
             continue
         if before.content != result.stdout:
-            proposals.add(file, before, result.stdout)
-    return proposals.changes
+            yield proposals.propose(file, before, result.stdout)
 
 
 def _format_finding(change: SourceChange, language: Language) -> Diagnostic:
@@ -164,8 +170,8 @@ def _format_finding(change: SourceChange, language: Language) -> Diagnostic:
 def check_external_format(
     sources: SourceTree, language: Language, *, isolated: bool = False
 ) -> list[Diagnostic]:
-    proposals = propose_external_format(sources, language, isolated=isolated)
-    return sorted_diagnostics(_format_finding(change, language) for change in proposals)
+    with closing(_external_format_proposals(sources, language, isolated=isolated)) as changes:
+        return sorted_diagnostics(_format_finding(change, language) for change in changes)
 
 
 def check_go_format(sources: SourceTree) -> list[Diagnostic]:

@@ -204,6 +204,10 @@ of UTF-8 diagnostic text across the path, code, message, and severity fields.
 An over-limit report returns status 2 before emitting findings. Check a
 smaller directory to split a large report.
 
+External formatting checks consume each proposal as they make findings.
+They use the same per-file output and aggregate proposal limits as
+format previews.
+
 ### Format or fix Python code
 
 ```bash
