@@ -190,6 +190,11 @@ if it cannot complete. JSON output has `schema_version: 1` and a
 and `severity`. On status 2 the command prints the error to stderr and
 leaves stdout empty.
 
+Lint and readability reports can collect up to 100,000 findings and 32 MiB
+of UTF-8 diagnostic text across the path, code, message, and severity fields.
+An over-limit report returns status 2 before emitting findings. Check a
+smaller directory to split a large report.
+
 ### Format or fix Python code
 
 ```bash

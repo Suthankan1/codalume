@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
@@ -119,12 +120,11 @@ def _location(item: object) -> tuple[int, int]:
     raise ValueError("invalid location")
 
 
-def _normalize(file: Path, output: bytes, status: int) -> list[Diagnostic]:
+def _normalize(file: Path, output: bytes, status: int) -> Iterator[Diagnostic]:
     try:
         items = json.loads(output)
         if not isinstance(items, list) or bool(items) != bool(status):
             raise ValueError("invalid diagnostics or exit code")
-        diagnostics = []
         for item in items:
             line, column = _location(item["location"])
             end_line, end_column = _location(item["end_location"])
@@ -132,19 +132,15 @@ def _normalize(file: Path, output: bytes, status: int) -> list[Diagnostic]:
             severity = item.get("severity", "error")
             if not all(isinstance(value, str) for value in (code, message, severity)):
                 raise ValueError("invalid diagnostic fields")
-            diagnostics.append(
-                Diagnostic(
-                    file.as_posix(), line, column, end_line, end_column, code, message, severity
-                )
+            yield Diagnostic(
+                file.as_posix(), line, column, end_line, end_column, code, message, severity
             )
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise RuffError(f"Ruff returned invalid JSON diagnostics for {file.as_posix()!r}.") from exc
-    return diagnostics
 
 
-def lint(sources: SourceTree, *, isolated: bool = False) -> list[Diagnostic]:
+def _lint(sources: SourceTree, *, isolated: bool) -> Iterator[Diagnostic]:
     tool = require_ruff()
-    diagnostics = []
     config = ("--isolated",) if isolated else ()
     for file in sources.python_files:
         content = read_source(sources.root, file)
@@ -160,5 +156,8 @@ def lint(sources: SourceTree, *, isolated: bool = False) -> list[Diagnostic]:
             "json",
             *config,
         )
-        diagnostics.extend(_normalize(file, result.stdout, result.returncode))
-    return sorted_diagnostics(diagnostics)
+        yield from _normalize(file, result.stdout, result.returncode)
+
+
+def lint(sources: SourceTree, *, isolated: bool = False) -> list[Diagnostic]:
+    return sorted_diagnostics(_lint(sources, isolated=isolated))
