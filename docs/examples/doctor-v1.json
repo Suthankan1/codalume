@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "platform": {"guarded_writes": false},
+  "tools": [
+    {"name": "ruff", "available": false, "optional_helper": false},
+    {"name": "gofmt", "available": false, "optional_helper": false},
+    {"name": "codalume-go-readability", "available": true, "optional_helper": true},
+    {"name": "google-java-format", "available": false, "optional_helper": false},
+    {"name": "biome", "available": true, "optional_helper": false},
+    {"name": "terraform", "available": false, "optional_helper": false},
+    {"name": "csharpier", "available": false, "optional_helper": false}
+  ],
+  "versions_verified": false
+}

@@ -165,6 +165,13 @@ Finding an executable does not verify its version or compatibility.
 Missing tools and unavailable writes are informational and return exit status
 0 when the report is produced. A failure to inspect `PATH` returns status 2.
 
+Use `codalume doctor --format json` in scripts and editor integrations.
+The [v1 example](docs/examples/doctor-v1.json) shows the top-level schema
+version, guarded-write capability, and one entry per executable. Each entry
+reports its name, availability on `PATH`, and whether it is an optional
+helper. `versions_verified` is false because doctor only checks availability.
+JSON includes no executable paths. Exit status 2 leaves stdout empty.
+
 ### Scan source files
 
 `codalume scan [PATH]` scans the current directory by default. The selected
