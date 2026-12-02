@@ -8,7 +8,21 @@ Codalume is an open-source, local-first, language-independent code readability a
 
 The product direction is a Python modular monolith with a CLI-first interface. The intended core integrates established language-specific formatters and linters, adds explainable repository-aware readability analysis, and provides safe, reviewable changes.
 
-**Current status:** See [CHANGELOG.md](CHANGELOG.md) for the alpha candidate. The Typer CLI supports help, version, read-only source discovery for supported file types via `scan [PATH]`, and Ruff lint diagnostics via `check [PATH] [--format text|json|github]`. Python formatting and safe lint fixes have read-only previews and explicit write modes via `format` and `fix`. Select a language with `format --language` and the corresponding local formatter. Python is the default. The `readability` command reports function span and control-flow nesting using Python's AST. It supports project thresholds and CLI overrides. Do not assume planned features, modules, commands, integrations, or configuration options exist. Inspect the repository before relying on them, and keep documentation accurate about what exists today versus what is planned.
+See [CHANGELOG.md](CHANGELOG.md) for the alpha candidate. The Typer CLI
+supports help, version, read-only source discovery with `scan`, diagnostics
+with `check` and `readability`, and previews or explicit writes with
+`format` and `fix`. Python is the default language.
+
+`check` runs Python lint through Ruff and reports formatting findings for
+Go, Java, JavaScript, TypeScript, Terraform, and C#. JavaScript and
+TypeScript also support built-in Biome lint through explicit `--lint --isolated`.
+Python readability reports function span, nesting, and optional parameter
+counts. Go readability requires the optional local helper and an explicit
+`--max-parameters` threshold. `fix` offers safe Ruff fixes.
+
+Inspect the repository before relying on planned features, modules,
+integrations, or configuration options. Keep documentation aligned with
+implemented and tested behavior.
 
 ## 2. Core engineering principles
 
@@ -37,7 +51,7 @@ Current engineering stack:
 - pytest for automated tests.
 - Ruff for formatting and linting Codalume's own Python code.
 
-Likely responsibilities as the product develops include:
+Current module responsibilities include:
 
 - CLI and command handling.
 - Repository, file, and configuration discovery.
@@ -50,7 +64,20 @@ Likely responsibilities as the product develops include:
 
 Keep language-specific tools behind narrow adapters. The core should not need to understand every formatter's unique output format or command-line options.
 
-Python uses Ruff. The other formatter integrations are gofmt, Google Java Format, Biome, terraform fmt, and CSharpier. The Ruff adapter uses native configuration by default and passes source through stdin with caching disabled. `--isolated` lets Python `check`, `format`, and `fix` run with Ruff defaults. The Python `check` operation disables fixes. Go `check --language go` reports the first changed line using the same gofmt proposal as `format`. Keep JSON diagnostics stable within their schema version. Document each readability rule's measurement and rationale. Use workflow-command escaping for GitHub annotations.
+Python uses Ruff. The other formatter integrations are gofmt, Google Java
+Format, Biome, terraform fmt, and CSharpier. The Ruff adapter uses native
+configuration by default and passes source through stdin with caching
+disabled. `--isolated` lets Python `check`, `format`, and `fix` use Ruff
+defaults. Python `check` disables fixes and bounds its worker window.
+
+External formatter checks report the first changed line from the same
+proposal used by `format`. Isolated Biome lint validates the pinned 2.6.9
+reporter and uses a bounded snapshot outside the project. The optional Go
+helper reads stdin and uses the standard Go parser.
+
+Keep JSON diagnostics stable within their schema version. Document each
+readability rule's measurement and rationale. Use workflow-command
+escaping for GitHub annotations.
 
 ## 4. Code quality and implementation practices
 
