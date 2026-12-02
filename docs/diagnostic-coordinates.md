@@ -46,3 +46,6 @@ Keep these coordinates in v1. A future reporting contract should explicitly
 name its coordinate units and convert with the same source snapshot before
 emitting any editor-normalized offsets. Preserve the existing v1 fields
 and values for current consumers.
+
+See the [opt-in UTF-16 design](utf16-diagnostic-design.md) for a proposed v2
+contract and an example of conversion against the analyzed snapshots.
