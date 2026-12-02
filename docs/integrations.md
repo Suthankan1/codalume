@@ -171,6 +171,10 @@ are positive, 1-based integers. Findings are ordered by path, start line,
 start column, code, and message. The example includes two rules at the same
 location to show their order.
 
+Columns preserve tool-specific units. See the
+[coordinate contract](diagnostic-coordinates.md) for Unicode examples and
+the implications for editor navigation.
+
 Exit status 0 returns a report with an empty `diagnostics` array. Status 1
 returns a report containing findings. Status 2 reports an operational error
 on stderr and leaves stdout empty.
