@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add opt-in isolated JavaScript lint with Biome 2.6.9.
 - Add C# formatting diagnostics through `check --language csharp`.
 - Add Terraform formatting diagnostics through `check --language terraform`.
 - Add TypeScript formatting diagnostics through `check --language typescript`.

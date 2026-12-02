@@ -2,12 +2,12 @@
 
 import os
 import subprocess
-import tempfile
 from contextlib import nullcontext
 from io import BytesIO
 from itertools import zip_longest
 from pathlib import Path
 
+from codalume.biome import BiomeError, isolated_biome_workspace
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import Language, SourceTree, executable
 from codalume.source_edit import EditProposals, SourceChange
@@ -86,24 +86,17 @@ def propose_external_format(
     if name == "csharpier":
         env.update(DOTNET_CLI_TELEMETRY_OPTOUT="1")
     try:
-        if isolated:
-            temp_root = Path(tempfile.gettempdir()).resolve()
-            if temp_root.is_relative_to(sources.repository or sources.root):
-                raise ExternalFormatError(
-                    "Isolated Biome formatting requires a temporary directory outside the project. "
-                    "Set TMPDIR, TEMP, or TMP to an external directory."
-                )
-            workspace = tempfile.TemporaryDirectory(dir=temp_root)
-        else:
-            workspace = nullcontext()
-        with workspace as directory:
-            cwd = sources.root
-            if directory is not None:
-                cwd = Path(directory).resolve()
-                config = cwd / "biome.json"
-                config.write_text('{"root":true}\n', encoding="utf-8")
-                arguments.extend(("--config-path", str(config)))
+        workspace = (
+            isolated_biome_workspace(sources, "formatting")
+            if isolated
+            else nullcontext(sources.root)
+        )
+        with workspace as cwd:
+            if isolated:
+                arguments.extend(("--config-path", str(cwd / "biome.json")))
             return _format_sources(sources, language, [tool, *arguments], env, cwd)
+    except BiomeError as exc:
+        raise ExternalFormatError(str(exc)) from exc
     except OSError as exc:
         raise ExternalFormatError(f"Could not prepare {name} formatting: {exc}") from exc
 
