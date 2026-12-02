@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
+from codalume.audit import audit_checks
 from codalume.biome import BiomeError
 from codalume.capabilities import CAPABILITIES, tool_availability
 from codalume.checks import run_check
@@ -18,6 +19,7 @@ from codalume.external_formatter import (
     propose_external_format,
 )
 from codalume.go_readability import analyze_go
+from codalume.policy import PolicyError, load_policy, parse_cli_plan
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
@@ -226,6 +228,45 @@ def _report(
 DirectoryArgument = Annotated[Path, typer.Argument(help="Directory to analyze.")]
 DiffOption = Annotated[bool, typer.Option("--diff", help="Show a unified diff.")]
 WriteOption = Annotated[bool, typer.Option("--write", help="Apply proposed changes.")]
+
+
+@app.command()
+def audit(
+    path: DirectoryArgument = Path("."),
+    checks: Annotated[
+        list[str] | None,
+        typer.Option("--check", help="Select LANGUAGE[:MODE]. Repeat to add checks."),
+    ] = None,
+    use_policy: Annotated[
+        bool, typer.Option("--policy", help="Use the scoped .codalume.toml policy.")
+    ] = False,
+    output: Annotated[
+        ReportFormat, typer.Option("--format", help="Diagnostic output format.")
+    ] = ReportFormat.text,
+) -> None:
+    """Check multiple languages using an explicit read-only plan."""
+    try:
+        if use_policy == bool(checks):
+            raise PolicyError("Choose one of --policy or one or more --check options.")
+        if use_policy:
+            sources = _sources(path)
+            plan = load_policy(sources)
+        else:
+            plan = parse_cli_plan(checks or [])
+            sources = _sources(path)
+        findings = audit_checks(sources, plan)
+    except (
+        PolicyError,
+        BiomeError,
+        DiagnosticLimitError,
+        ExternalFormatError,
+        RuffError,
+        SourceError,
+    ) as exc:
+        typer.echo(f"codalume: {exc}", err=True)
+        raise typer.Exit(2) from exc
+
+    _report(findings, output, sources)
 
 
 def _edit(

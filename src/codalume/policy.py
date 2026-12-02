@@ -1,6 +1,7 @@
 """Load an explicitly requested repository audit plan."""
 
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -63,6 +64,22 @@ def validate_plan(plan: tuple[PlannedCheck, ...]) -> None:
         if key in operations:
             raise PolicyError(f"Repeated audit operation for {check.language}.")
         operations.add(key)
+
+
+def parse_cli_plan(specs: Sequence[str]) -> tuple[PlannedCheck, ...]:
+    """Resolve repeated LANGUAGE[:MODE] arguments with the policy mode rules."""
+    if not 1 <= len(specs) <= _MAX_CHECKS:
+        raise PolicyError(f"An audit plan requires between 1 and {_MAX_CHECKS} checks.")
+    checks = []
+    for index, spec in enumerate(specs, start=1):
+        language, separator, mode = spec.partition(":")
+        entry = {"language": language}
+        if separator:
+            entry["mode"] = mode
+        checks.append(_check(entry, index))
+    plan = tuple(checks)
+    validate_plan(plan)
+    return plan
 
 
 def load_policy(sources: SourceTree) -> tuple[PlannedCheck, ...]:
