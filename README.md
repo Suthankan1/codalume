@@ -59,7 +59,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Go | gofmt from the Go toolchain | Go formatting diagnostics |
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
 | JavaScript / TypeScript | Biome 2.6.9 | JavaScript and TypeScript formatting diagnostics |
-| C# | CSharpier 1.4.2 | |
+| C# | CSharpier 1.4.2 | C# formatting diagnostics |
 | Terraform | Terraform 1.16.3 | Terraform formatting diagnostics |
 
 The versions above are verified for this candidate. Git is required when
@@ -322,6 +322,7 @@ GitHub output.
 ```bash
 codalume format [PATH] --language csharp --diff
 codalume format [PATH] --language csharp --write
+codalume check [PATH] --language csharp --format json
 ```
 
 Put [CSharpier 1.4.2](https://csharpier.com/docs/Installation) on `PATH`.
@@ -329,6 +330,9 @@ Codalume passes `.cs` and `.csx` snapshots through stdin with their filenames,
 so CSharpier can read the project's settings and ignore rules. Discovery skips
 .NET build directories `bin` and `obj` for C# files. CSharpier skips generated
 sources and compares syntax trees before returning formatting changes.
+`check --language csharp` reports `CS001` at the first changed line in
+text, JSON, or GitHub output. The check runs CSharpier on each snapshot
+with its cache and MSBuild check disabled.
 
 ### Review Python readability
 

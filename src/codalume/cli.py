@@ -83,11 +83,13 @@ class CheckLanguage(StrEnum):
     javascript = Language.javascript
     typescript = Language.typescript
     terraform = Language.terraform
+    csharp = Language.csharp
 
 
 _FORMAT_LANGUAGE_NAMES = {
     CheckLanguage.javascript: "JavaScript",
     CheckLanguage.typescript: "TypeScript",
+    CheckLanguage.csharp: "C#",
 }
 
 

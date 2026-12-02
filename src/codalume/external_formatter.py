@@ -47,6 +47,7 @@ _FORMAT_CHECK_CODES = {
     Language.javascript: "JS001",
     Language.typescript: "TS001",
     Language.terraform: "TF001",
+    Language.csharp: "CS001",
 }
 
 FILENAME_OPTIONS = {"biome": "--stdin-file-path", "csharpier": "--stdin-path"}
