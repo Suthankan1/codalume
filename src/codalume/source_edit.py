@@ -144,6 +144,7 @@ def apply_changes(root: Path, changes: list[SourceChange]) -> None:
             applied += 1
     except (OSError, SourceError) as exc:
         assert active is not None
+        unit = "file" if applied == 1 else "files"
         raise SourceError(
-            f"Could not update {active.file.as_posix()!r} after updating {applied} files: {exc}"
+            f"Could not update {active.file.as_posix()!r} after updating {applied} {unit}: {exc}"
         ) from exc

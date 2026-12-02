@@ -61,6 +61,9 @@ uv run --locked codalume readability src --max-function-lines 200 --max-nesting 
 
 Put Git, `gofmt`, `google-java-format`, `biome`, `terraform`, and `csharpier` on `PATH` for the corresponding tool tests. Linux CI uses the official Google Java Format 2.0.0, Biome 2.6.9, Terraform 1.16.3, and CSharpier 1.4.2 packages. CI runs the suite on Linux, macOS, and Windows with Python 3.11. Write-mode tests require the directory-descriptor support used on Linux and macOS. See [CI and editor examples](docs/integrations.md) for using Codalume in another project.
 
+To measure Ruff startup and discovery on disposable repositories, run the
+[opt-in Ruff benchmark](docs/ruff-performance.md).
+
 CI also runs the built wheel in a clean tool environment. For candidate build
 and packaging checks, see [local alpha verification](docs/release.md).
 
@@ -94,6 +97,9 @@ Contributions should support the project's intended direction:
 - Prefer established language-specific formatters and linters over reimplementing them.
 - Respect repository configuration and existing conventions.
 - Keep Ruff and Biome configuration isolation opt-in and test it alongside native configuration.
+- When changing Ruff execution, run the Ruff check and GitHub output tests
+  (`uv run --locked pytest tests/unit/test_check.py tests/unit/test_github_output.py`). These tests cover snapshot input,
+  native path settings, output order and locations, and empty stdout on operational errors.
 - Keep read-only analysis separate from operations that modify files.
 - Make proposed changes inspectable and require explicit intent before writing.
 - Keep deterministic formatting and safe lint fixes separate from semantic refactoring.

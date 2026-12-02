@@ -36,3 +36,50 @@ def test_run_tool_enforces_its_deadline(tmp_path: Path) -> None:
 
     with pytest.raises(subprocess.TimeoutExpired):
         run_tool(command, cwd=tmp_path, env=dict(os.environ), timeout=0.1)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires POSIX process groups")
+def test_tool_and_helper_share_a_group_separate_from_codalume(tmp_path: Path) -> None:
+    command = [
+        sys.executable,
+        "-c",
+        "import os, subprocess, sys; print(os.getpid(), flush=True); "
+        "subprocess.run([sys.executable, '-c', 'import os; print(os.getpgrp())'], check=True)",
+    ]
+    result = run_tool(command, cwd=tmp_path, env=dict(os.environ))
+    assert result.returncode == 0, result.stderr
+    leader, helper_group = map(int, result.stdout.splitlines())
+    assert helper_group == leader
+    assert helper_group != os.getpgrp()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires POSIX process groups")
+@pytest.mark.parametrize("failure", ["timeout", "stdout"])
+def test_interrupted_tool_group_is_signalled_and_leader_reaped(tmp_path, monkeypatch, failure):
+    import signal
+
+    signals = []
+    killpg = os.killpg
+
+    def record_signal(group, sig):
+        signals.append((group, sig))
+        killpg(group, sig)
+
+    monkeypatch.setattr(os, "killpg", record_signal)
+    monkeypatch.setattr(tool_process, "_STDOUT_LIMIT", 1)
+    program = "import time; time.sleep(30)"
+    timeout = 0.1
+    expected = subprocess.TimeoutExpired
+    if failure == "stdout":
+        program = "print('ok', flush=True); " + program
+        timeout = 10
+        expected = ToolOutputError
+    with pytest.raises(expected):
+        run_tool(
+            [sys.executable, "-c", program], cwd=tmp_path, env=dict(os.environ), timeout=timeout
+        )
+
+    [(leader, sent)] = signals
+    assert sent == signal.SIGKILL
+    with pytest.raises(ChildProcessError):
+        os.waitpid(leader, os.WNOHANG)

@@ -31,3 +31,29 @@ with the local executables listed in the [support table](../README.md#language-s
 Record the verified Python and tool versions, test totals, the exact GitHub CI
 run, and both archive checksums. See the [changelog](../CHANGELOG.md) for the
 candidate's scope.
+
+## Pinned public repository smoke checks
+
+With Git and the Go toolchain on PATH, run the opt-in smoke procedure from
+the Codalume checkout.
+
+```sh
+uv sync --locked --all-groups
+uv run --locked python scripts/smoke_repositories.py
+```
+
+The script fetches the exact revisions below into temporary Git working
+trees and creates a separate two-file Python and Go fixture. Only fixture
+acquisition needs network access. The commands exercise Codalume, Ruff, and
+gofmt without building the external projects or running their scripts.
+Every fixture must have an empty Git status before and after the checks,
+including untracked and ignored files.
+
+Verified on arm64 macOS 27.2.1 with Python 3.14.6, Codalume at `6ba588e`,
+Ruff 0.17.6, and gofmt from Go 1.26.0.
+
+| Fixture | Commands and observed exit statuses |
+| --- | --- |
+| [Click at 00fadb8](https://github.com/pallets/click/tree/00fadb8904387158ce6e9aa1573be770446895c1) | Scan listed 62 files (0). Isolated lint on `src` found issues (1). Isolated format preview on `src` was clean (0). |
+| [Cobra at 8607918](https://github.com/spf13/cobra/tree/860791844ed3a2e544a9b9bbbcb14144a948ad20) | Scan listed 36 files (0). Go format preview was clean (0). |
+| Mixed fixture | Scan listed both files (0). Python lint, Go check, and Go diff each reported a finding or proposal (1). Scanning a missing directory returned an operational error (2). |
