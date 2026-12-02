@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Alpha candidate.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. Python also has lint checks, safe fixes, and readability analysis. See the [changelog](CHANGELOG.md).
+> **Project status: Alpha candidate.** Codalume discovers and formats Python, Go, Java, JavaScript, TypeScript, Terraform, and C# sources. Python also has lint checks, safe fixes, and readability analysis. Go has optional parameter-count findings. See the [changelog](CHANGELOG.md).
 
 ## Try the alpha locally
 
@@ -56,7 +56,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Language | Local formatter | Diagnostics and fixes |
 | --- | --- | --- |
 | Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
-| Go | gofmt from the Go toolchain | Go formatting diagnostics |
+| Go | gofmt from the Go toolchain | Formatting diagnostics and optional parameter counts |
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
 | JavaScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
 | TypeScript | Biome 2.6.9 | Formatting diagnostics and isolated lint |
@@ -258,7 +258,7 @@ write behavior as Python formatting. `check --language go` reports `GO001`
 at the first changed line of each file that standard `gofmt` would reformat.
 Use `--format text`, `json`, or `github` with the same exit statuses as Python
 checks. Formatter errors return status 2. Python is still the default for
-`format` and `check`. `fix` and `readability` cover Python.
+`format` and `check`. Safe lint fixes are available for Python.
 
 ### Format Java code
 
@@ -386,6 +386,35 @@ For a Git working tree, Codalume takes the nearest such settings table
 between the scan directory and the Git root. In an ordinary directory, it
 looks in the selected directory. CLI flags override individual settings.
 Readability uses the same JSON schema and exit statuses as `check`.
+
+### Review Go parameter counts
+
+Build the optional Go helper from the Codalume checkout with a local Go
+toolchain. Put the resulting directory on `PATH`.
+
+```sh
+go_helper_dir="$(mktemp -d)"
+env GOENV=off GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+    GOWORK=off GOFLAGS= CGO_ENABLED=0 go build \
+    -o "$go_helper_dir/codalume-go-readability" tools/codalume-go-readability/main.go
+export PATH="$go_helper_dir:$PATH"
+```
+
+```bash
+codalume readability [PATH] --language go --max-parameters 6 --format json
+```
+
+On Windows, name the helper `codalume-go-readability.exe`. The helper
+reads one discovered Go snapshot through stdin. It uses the standard
+parser and physical source positions. A `GO002` warning counts named
+parameters, unnamed parameters, and a variadic parameter as individual
+inputs to a function or method. The count covers the parameter list,
+excluding receivers, results, and generic type parameters. Go parse
+findings use `GO000`.
+
+Go uses the explicit `--max-parameters` threshold. The Python span and
+nesting settings apply to Python. Text, JSON, GitHub output, and exit
+statuses follow the same reporting contract as other checks.
 
 ### Use Codalume in CI or an editor
 

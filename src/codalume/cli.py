@@ -16,6 +16,7 @@ from codalume.external_formatter import (
     check_external_format,
     propose_external_format,
 )
+from codalume.go_readability import analyze_go
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, lint, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
@@ -256,6 +257,11 @@ def fix(
     _edit(path, diff=diff, write=write, lint_fixes=True, isolated=isolated)
 
 
+class ReadabilityLanguage(StrEnum):
+    python = Language.python
+    go = Language.go
+
+
 @app.command()
 def readability(
     path: DirectoryArgument = Path("."),
@@ -271,17 +277,27 @@ def readability(
     max_parameters: Annotated[
         int | None, typer.Option(min=0, help="Opt-in maximum declared parameters in a function.")
     ] = None,
+    language: Annotated[
+        ReadabilityLanguage, typer.Option(help="Language to analyze.")
+    ] = ReadabilityLanguage.python,
 ) -> None:
-    """Report Python function size, control-flow depth, and optional parameter counts."""
+    """Report function readability findings for Python or Go."""
     sources = _sources(path)
     try:
-        limits = load_limits(
-            sources,
-            max_function_lines=max_function_lines,
-            max_nesting=max_nesting,
-            max_parameters=max_parameters,
-        )
-        findings = analyze(sources, limits)
+        if language == ReadabilityLanguage.go:
+            if max_parameters is None:
+                raise ReadabilityError("Go readability requires an explicit --max-parameters.")
+            if max_function_lines is not None or max_nesting is not None:
+                raise ReadabilityError("Go readability supports the --max-parameters threshold.")
+            findings = analyze_go(sources, max_parameters)
+        else:
+            limits = load_limits(
+                sources,
+                max_function_lines=max_function_lines,
+                max_nesting=max_nesting,
+                max_parameters=max_parameters,
+            )
+            findings = analyze(sources, limits)
     except (DiagnosticLimitError, ReadabilityError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
