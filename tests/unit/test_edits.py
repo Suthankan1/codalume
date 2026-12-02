@@ -106,6 +106,24 @@ def test_stale_edit_aborts_before_any_write(tmp_path: Path) -> None:
 
 
 @requires_write
+def test_write_rejects_special_permission_bits_before_replacing_any_file(tmp_path: Path) -> None:
+    first = tmp_path / "a.py"
+    last = tmp_path / "z.py"
+    for file in (first, last):
+        file.write_bytes(b"x=1\n")
+    last.chmod(0o1755)
+
+    result = runner.invoke(app, ["format", str(tmp_path), "--write"])
+
+    assert result.exit_code == 2
+    assert "after updating 0 files" in result.stderr
+    assert "special permission bits" in result.stderr
+    assert first.read_bytes() == last.read_bytes() == b"x=1\n"
+    assert stat.S_IMODE(last.stat().st_mode) == 0o1755
+    assert not list(tmp_path.glob(".codalume-*.tmp"))
+
+
+@requires_write
 def test_replacement_links_are_rejected(tmp_path: Path) -> None:
     root = tmp_path / "root"
     root.mkdir()

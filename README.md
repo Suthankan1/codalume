@@ -200,11 +200,12 @@ Python `format` and `fix` also accept `--isolated` to use Ruff defaults.
 
 The write mode is supported on macOS and Linux. It preflights all changed
 files and checks for stale content before replacing individual files atomically.
-Symlinks, files with multiple hard links, and files the current user does not
-own or cannot write are rejected. Replacements retain owner, group, and
-permission bits. Filesystem-specific metadata such as ACLs and extended
-attributes may change. If a later replacement fails, the error reports how
-many files were already updated.
+Writes reject symlinks, files with multiple hard links, files with special
+permission bits, and files the current user does not own or cannot write.
+Replacements retain owner, group, and ordinary permission bits. Filesystem
+metadata such as ACLs and extended attributes may change. Keep the working
+tree stable during a write. If a later replacement fails, the error reports
+how many files were already updated.
 
 ### Format Go code
 

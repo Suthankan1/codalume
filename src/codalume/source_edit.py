@@ -88,6 +88,8 @@ def _verify_source(directory: int, change: SourceChange) -> os.stat_result:
         raise SourceError("Refusing to replace a file with multiple hard links.")
     if info.st_uid != os.geteuid() or not info.st_mode & stat.S_IWUSR:
         raise SourceError("The source must belong to the current user and be writable.")
+    if info.st_mode & (stat.S_ISUID | stat.S_ISGID | stat.S_ISVTX):
+        raise SourceError("Refusing to replace a file with special permission bits.")
     current = read_snapshot_at(directory, change.file.name)
     if fingerprint(current.info) != fingerprint(info) or current.content != change.before.content:
         raise SourceError("Source changed after it was read.")
