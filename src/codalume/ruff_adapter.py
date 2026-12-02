@@ -16,6 +16,7 @@ from codalume.source_edit import EditProposals, SourceChange
 from codalume.source_io import read_snapshot, read_source
 from codalume.tool_process import ToolOutputError, run_tool
 
+RUFF_EXECUTABLE = "ruff"
 _CHECK_WORKERS = 4
 
 
@@ -24,7 +25,7 @@ class RuffError(Exception):
 
 
 def require_ruff() -> str:
-    tool = executable("ruff")
+    tool = executable(RUFF_EXECUTABLE)
     if tool is None:
         raise RuffError("Ruff is required. Install Ruff and put its executable on PATH.")
     return tool
