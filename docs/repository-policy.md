@@ -1,8 +1,8 @@
 # Repository audit policy design
 
 This design records the proposed contract for a future read-only audit command.
-The examples are design fixtures. The current CLI has no audit command or
-policy loader.
+The examples are fixtures for the internal policy loader. The current CLI
+has no audit command.
 
 ## Selecting a plan
 
