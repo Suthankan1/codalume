@@ -1,10 +1,11 @@
-"""Determine scan scope and enumerate local Python source files."""
+"""Determine scan scope and enumerate supported local source files."""
 
 import os
 import shutil
 import stat
 import subprocess
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 SKIP_DIRECTORIES = frozenset(
@@ -27,7 +28,18 @@ SKIP_DIRECTORIES = frozenset(
         "venv",
     }
 )
-PYTHON_SUFFIXES = frozenset({".py", ".pyi"})
+
+
+class Language(StrEnum):
+    python = "python"
+    go = "go"
+
+
+_FILE_LANGUAGES = {".py": Language.python, ".pyi": Language.python, ".go": Language.go}
+
+
+def language_of(file: Path) -> Language | None:
+    return _FILE_LANGUAGES.get(file.suffix)
 
 
 class DiscoveryError(Exception):
@@ -38,7 +50,14 @@ class DiscoveryError(Exception):
 class SourceTree:
     root: Path
     repository: Path | None
-    python_files: tuple[Path, ...]
+    files: tuple[Path, ...]
+
+    def files_for(self, language: Language) -> tuple[Path, ...]:
+        return tuple(file for file in self.files if language_of(file) == language)
+
+    @property
+    def python_files(self) -> tuple[Path, ...]:
+        return self.files_for(Language.python)
 
 
 def is_link(info: os.stat_result) -> bool:
@@ -87,7 +106,7 @@ def discover(path: Path) -> SourceTree:
             )
             candidates = {Path(os.fsdecode(name)) for name in listing.split(b"\0") if name}
         files = sorted(
-            (relative for relative in candidates if _is_python_file(root, relative)),
+            (relative for relative in candidates if _is_source_file(root, relative)),
             key=Path.as_posix,
         )
         return SourceTree(root, repository, tuple(files))
@@ -137,13 +156,13 @@ def _walk(root: Path) -> set[Path]:
             if stat.S_ISDIR(info.st_mode):
                 if entry.name not in SKIP_DIRECTORIES and not _git_marker(entry):
                     pending.append(entry)
-            elif stat.S_ISREG(info.st_mode) and entry.suffix in PYTHON_SUFFIXES:
+            elif stat.S_ISREG(info.st_mode) and language_of(entry) is not None:
                 files.add(entry.relative_to(root))
     return files
 
 
-def _is_python_file(root: Path, relative: Path) -> bool:
-    if relative.anchor or ".." in relative.parts or relative.suffix not in PYTHON_SUFFIXES:
+def _is_source_file(root: Path, relative: Path) -> bool:
+    if relative.anchor or ".." in relative.parts or language_of(relative) is None:
         return False
     parent = root
     try:

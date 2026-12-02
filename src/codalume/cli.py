@@ -8,7 +8,8 @@ import typer
 
 from codalume import __version__
 from codalume.diagnostics import Diagnostic
-from codalume.discovery import DiscoveryError, SourceTree, discover
+from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
+from codalume.go_adapter import GoFormatError, propose_go_format
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, lint, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
@@ -60,8 +61,8 @@ def scan(
     path: Annotated[Path, typer.Argument(help="Directory to scan.")] = Path("."),
 ) -> None:
     """List supported source files under the selected directory."""
-    for file in _sources(path).python_files:
-        typer.echo(f"python\t{_display(file.as_posix())}")
+    for file in _sources(path).files:
+        typer.echo(f"{language_of(file)}\t{_display(file.as_posix())}")
 
 
 class ReportFormat(StrEnum):
@@ -106,7 +107,9 @@ DiffOption = Annotated[bool, typer.Option("--diff", help="Show a unified diff.")
 WriteOption = Annotated[bool, typer.Option("--write", help="Apply proposed changes.")]
 
 
-def _edit(path: Path, *, diff: bool, write: bool, lint_fixes: bool) -> None:
+def _edit(
+    path: Path, *, diff: bool, write: bool, lint_fixes: bool, language: Language = Language.python
+) -> None:
     if diff and write:
         typer.echo("codalume: Choose one of --diff and --write.", err=True)
         raise typer.Exit(2)
@@ -116,10 +119,13 @@ def _edit(path: Path, *, diff: bool, write: bool, lint_fixes: bool) -> None:
                 "Writing changes requires a platform with directory-descriptor support."
             )
         sources = _sources(path)
-        changes = propose_changes(sources, lint_fixes=lint_fixes)
+        if language == Language.go:
+            changes = propose_go_format(sources)
+        else:
+            changes = propose_changes(sources, lint_fixes=lint_fixes)
         if write:
             apply_changes(sources.root, changes)
-    except (RuffError, SourceError) as exc:
+    except (GoFormatError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
@@ -149,10 +155,13 @@ def _edit(path: Path, *, diff: bool, write: bool, lint_fixes: bool) -> None:
 
 @app.command("format")
 def format_sources(
-    path: DirectoryArgument = Path("."), diff: DiffOption = False, write: WriteOption = False
+    path: DirectoryArgument = Path("."),
+    diff: DiffOption = False,
+    write: WriteOption = False,
+    language: Annotated[Language, typer.Option(help="Language to format.")] = Language.python,
 ) -> None:
-    """Check Python formatting or explicitly preview or write changes."""
-    _edit(path, diff=diff, write=write, lint_fixes=False)
+    """Check formatting or explicitly preview or write changes."""
+    _edit(path, diff=diff, write=write, lint_fixes=False, language=language)
 
 
 @app.command()

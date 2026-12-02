@@ -1,0 +1,76 @@
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from codalume import go_adapter
+from codalume.cli import app
+from codalume.discovery import executable
+from codalume.source_edit import supports_write
+
+runner = CliRunner()
+requires_gofmt = pytest.mark.skipif(executable("gofmt") is None, reason="gofmt is unavailable")
+
+
+def test_scan_detects_go_and_python_in_sorted_path_order(tmp_path: Path) -> None:
+    (tmp_path / "a.go").write_bytes(b"package main\n")
+    (tmp_path / "b.py").write_bytes(b"a=1\n")
+    (tmp_path / "vendor").mkdir()
+    (tmp_path / "vendor" / "vendored.go").write_bytes(b"package vendor\n")
+    result = runner.invoke(app, ["scan", str(tmp_path)])
+    assert result.exit_code == 0
+    assert result.stdout == "go\ta.go\npython\tb.py\n"
+
+
+@requires_gofmt
+def test_gofmt_check_diff_and_python_default_stay_separate(tmp_path: Path) -> None:
+    before = b'package main\nfunc main(){println("hello")}\n'
+    source = tmp_path / "a.go"
+    source.write_bytes(before)
+    (tmp_path / "b.py").write_bytes(b"a=1\n")
+
+    check = runner.invoke(app, ["format", str(tmp_path)])
+    assert check.exit_code == 1
+    assert check.stdout == "Would change b.py\n"
+
+    go_command = ["format", str(tmp_path), "--language", "go"]
+    check = runner.invoke(app, go_command)
+    assert check.exit_code == 1
+    assert check.stdout == "Would change a.go\n"
+    diff = runner.invoke(app, [*go_command, "--diff"])
+    assert diff.exit_code == 1
+    assert "+++ b/a.go" in diff.stdout
+    assert '+func main() { println("hello") }' in diff.stdout
+    assert "b.py" not in diff.stdout
+    assert source.read_bytes() == before
+
+
+@requires_gofmt
+@pytest.mark.skipif(not supports_write(), reason="write requires openat support")
+def test_go_write_uses_guarded_common_workflow(tmp_path: Path) -> None:
+    go_file = tmp_path / "a.go"
+    go_file.write_bytes(b"package main\nfunc main(){}\n")
+    python_file = tmp_path / "keep.py"
+    python_file.write_bytes(b"a=1\n")
+    result = runner.invoke(app, ["format", str(tmp_path), "--language=go", "--write"])
+    assert result.exit_code == 0
+    assert result.stdout == "Updated 1 file.\n"
+    assert go_file.read_bytes() == b"package main\n\nfunc main() {}\n"
+    assert python_file.read_bytes() == b"a=1\n"
+
+
+@requires_gofmt
+def test_gofmt_error_preserves_original_files(tmp_path: Path) -> None:
+    (tmp_path / "a.go").write_bytes(b"package main\nfunc main(){}\n")
+    (tmp_path / "z.go").write_bytes(b"package main\nfunc main(\n")
+    result = runner.invoke(app, ["format", str(tmp_path), "--language=go", "--diff"])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "gofmt failed on 'z.go'" in result.stderr
+
+
+def test_go_format_reports_missing_tool(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(go_adapter, "executable", lambda _: None)
+    result = runner.invoke(app, ["format", str(tmp_path), "--language=go"])
+    assert result.exit_code == 2
+    assert "gofmt is required" in result.stderr
