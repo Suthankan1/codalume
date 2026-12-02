@@ -71,17 +71,23 @@ class ReportFormat(StrEnum):
     github = "github"
 
 
+IsolatedOption = Annotated[
+    bool, typer.Option("--isolated", help="Ignore Ruff configuration files.")
+]
+
+
 @app.command()
 def check(
     path: Annotated[Path, typer.Argument(help="Directory to check.")] = Path("."),
     output: Annotated[
         ReportFormat, typer.Option("--format", help="Diagnostic output format.")
     ] = ReportFormat.text,
+    isolated: IsolatedOption = False,
 ) -> None:
     """Lint discovered Python files with Ruff."""
     sources = _sources(path)
     try:
-        findings = lint(sources)
+        findings = lint(sources, isolated=isolated)
     except (RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
@@ -119,19 +125,27 @@ WriteOption = Annotated[bool, typer.Option("--write", help="Apply proposed chang
 
 
 def _edit(
-    path: Path, *, diff: bool, write: bool, lint_fixes: bool, language: Language = Language.python
+    path: Path,
+    *,
+    diff: bool,
+    write: bool,
+    lint_fixes: bool,
+    isolated: bool,
+    language: Language = Language.python,
 ) -> None:
     if diff and write:
         typer.echo("codalume: Choose one of --diff and --write.", err=True)
         raise typer.Exit(2)
     try:
+        if isolated and language != Language.python:
+            raise SourceError("--isolated is only available for Python formatting.")
         if write and not supports_write():
             raise SourceError(
                 "Writing changes requires a platform with directory-descriptor support."
             )
         sources = _sources(path)
         if language == Language.python:
-            changes = propose_changes(sources, lint_fixes=lint_fixes)
+            changes = propose_changes(sources, lint_fixes=lint_fixes, isolated=isolated)
         else:
             changes = propose_external_format(sources, language)
         if write:
@@ -170,17 +184,21 @@ def format_sources(
     diff: DiffOption = False,
     write: WriteOption = False,
     language: Annotated[Language, typer.Option(help="Language to format.")] = Language.python,
+    isolated: IsolatedOption = False,
 ) -> None:
     """Check formatting or explicitly preview or write changes."""
-    _edit(path, diff=diff, write=write, lint_fixes=False, language=language)
+    _edit(path, diff=diff, write=write, lint_fixes=False, isolated=isolated, language=language)
 
 
 @app.command()
 def fix(
-    path: DirectoryArgument = Path("."), diff: DiffOption = False, write: WriteOption = False
+    path: DirectoryArgument = Path("."),
+    diff: DiffOption = False,
+    write: WriteOption = False,
+    isolated: IsolatedOption = False,
 ) -> None:
     """Check for Ruff's safe lint fixes or explicitly preview or write them."""
-    _edit(path, diff=diff, write=write, lint_fixes=True)
+    _edit(path, diff=diff, write=write, lint_fixes=True, isolated=isolated)
 
 
 @app.command()

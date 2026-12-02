@@ -40,11 +40,14 @@ jobs:
           uvx --no-config
           --from "codalume-cli @ git+https://github.com/Suthankan1/codalume.git@${CODALUME_REF}"
           --with ruff==0.17.6
-          codalume check . --format github
+          codalume check . --isolated --format github
 ```
 
 This job downloads the pinned tools during setup. The check analyzes the
-checkout on the runner, and the workflow log receives the diagnostics.
+checkout on the runner using Ruff's defaults, and the workflow log receives
+the diagnostics. Omit `--isolated` when you want Ruff to honor the checkout's
+configuration. When pinning a Codalume commit from before `--isolated` was
+introduced, update the pin to use this example.
 [GitHub Actions workflow commands](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
 
 ## VS Code

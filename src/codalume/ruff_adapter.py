@@ -77,13 +77,17 @@ def _verify_fix_safety(tool: str, root: Path, file: Path) -> None:
         )
 
 
-def propose_changes(sources: SourceTree, *, lint_fixes: bool) -> list[SourceChange]:
+def propose_changes(
+    sources: SourceTree, *, lint_fixes: bool, isolated: bool = False
+) -> list[SourceChange]:
     tool = require_ruff()
     changes = []
+    config = ("--isolated",) if isolated else ()
     for file in sources.python_files:
         before = read_snapshot(sources.root, file)
         if lint_fixes:
-            _verify_fix_safety(tool, sources.root, file)
+            if not isolated:
+                _verify_fix_safety(tool, sources.root, file)
             result = run_ruff(
                 tool,
                 sources.root,
@@ -94,13 +98,14 @@ def propose_changes(sources: SourceTree, *, lint_fixes: bool) -> list[SourceChan
                 "--fix-only",
                 "--no-unsafe-fixes",
                 "--no-show-fixes",
+                *config,
             )
         else:
-            result = run_ruff(tool, sources.root, file, before.content, "format")
+            result = run_ruff(tool, sources.root, file, before.content, "format", *config)
         if result.returncode:
             raise RuffError(f"Ruff could not propose changes for {file.as_posix()!r}.")
         if result.stdout != before.content:
-            if lint_fixes:
+            if lint_fixes and not isolated:
                 _verify_fix_safety(tool, sources.root, file)
             changes.append(SourceChange(file, before, result.stdout))
     return changes
@@ -137,9 +142,10 @@ def _normalize(file: Path, output: bytes, status: int) -> list[Diagnostic]:
     return diagnostics
 
 
-def lint(sources: SourceTree) -> list[Diagnostic]:
+def lint(sources: SourceTree, *, isolated: bool = False) -> list[Diagnostic]:
     tool = require_ruff()
     diagnostics = []
+    config = ("--isolated",) if isolated else ()
     for file in sources.python_files:
         content = read_source(sources.root, file)
         result = run_ruff(
@@ -152,6 +158,7 @@ def lint(sources: SourceTree) -> list[Diagnostic]:
             "--no-fix-only",
             "--output-format",
             "json",
+            *config,
         )
         diagnostics.extend(_normalize(file, result.stdout, result.returncode))
     return sorted_diagnostics(diagnostics)

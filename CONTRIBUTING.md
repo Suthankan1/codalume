@@ -54,6 +54,7 @@ uv run --locked codalume --version
 uv run --locked codalume --help
 uv run --locked codalume scan .
 uv run --locked codalume check src --format json
+uv run --locked codalume check src --isolated --format json
 uv run --locked codalume format src
 uv run --locked codalume readability src --max-function-lines 200 --max-nesting 20
 ```
@@ -89,6 +90,7 @@ Contributions should support the project's intended direction:
 
 - Prefer established language-specific formatters and linters over reimplementing them.
 - Respect repository configuration and existing conventions.
+- Keep Ruff configuration isolation opt-in and test it alongside the native defaults.
 - Keep read-only analysis separate from operations that modify files.
 - Make proposed changes inspectable and require explicit intent before writing.
 - Keep deterministic formatting and safe lint fixes separate from semantic refactoring.

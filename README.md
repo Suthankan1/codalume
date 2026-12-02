@@ -161,6 +161,8 @@ discovery. Put Ruff on `PATH`. Development and CI install Ruff 0.17.6 from
 the lockfile. Ruff applies native configuration and exclusions, including
 nested settings and per-file ignores. Codalume passes source through stdin,
 disables fixes and the Ruff cache, and leaves project files untouched.
+Pass `--isolated` to use Ruff's built-in defaults and ignore project and user
+Ruff configuration. Codalume's file discovery and Git exclusions still apply.
 
 The command exits with status 0 for a clean check, 1 for lint findings, or 2
 if it cannot complete. JSON output has `schema_version: 1` and a
@@ -189,6 +191,7 @@ Use `check` for remaining lint findings.
 `format` applies formatting. `fix` applies only Ruff lint fixes the tool
 classifies as safe, and rejects effective settings that promote unsafe
 fixes. Fix safety verification is tested against Ruff 0.17.6.
+Python `format` and `fix` also accept `--isolated` to use Ruff defaults.
 
 The write mode is supported on macOS and Linux. It preflights all changed
 files and checks for stale content before replacing individual files atomically.
@@ -321,6 +324,12 @@ All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md
 ## Privacy
 
 The intended default is local processing. The initial product is not planned to upload source code, collect telemetry, or require an AI provider. Any future networked or AI-assisted capability will be explicit and opt-in.
+
+Run Codalume with trusted local executables on `PATH`. Native tool configuration
+can refer to files outside the scan directory. For pull requests where you
+want to ignore repository Ruff settings, use `check --isolated` in a fresh
+checkout. The flag affects Ruff settings only. Tool processes still run with
+the current user's permissions.
 
 ## License
 
