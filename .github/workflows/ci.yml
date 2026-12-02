@@ -160,6 +160,9 @@ jobs:
           uvx --no-config --from "./${wheels[0]}" --with ruff==0.17.6 \
             codalume check src --format json
 
+      - name: Smoke test the installed wheel and source distribution
+        run: uv run --locked python scripts/smoke_distributions.py
+
   python-compatibility:
     name: Python 3.15 compatibility
     runs-on: ubuntu-latest
