@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to Codalume!
 
-Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the Python package and initial CLI are available, but repository scanning, formatting integrations, and readability analysis are still being built.
+Codalume is an open-source, local-first project for code readability and consistency. It is in **early development**: the CLI can discover Python files. Formatting integrations and readability analysis are planned.
 
 This guide explains how to propose changes and collaborate while the project is still taking shape.
 
@@ -52,9 +52,10 @@ Smoke-test the current CLI:
 ```bash
 uv run --locked codalume --version
 uv run --locked codalume --help
+uv run --locked codalume scan .
 ```
 
-The CLI currently supports only its help and version options. Do not assume repository scanning or formatting commands are available yet.
+Use Git on `PATH` to run the working-tree discovery tests.
 
 ## Before making a substantial change
 

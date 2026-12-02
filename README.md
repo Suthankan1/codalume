@@ -4,7 +4,7 @@
 
 Codalume is an open-source, local-first tool for improving code readability and consistency across repositories. It aims to help developers understand and maintain code written by people or AI coding assistants, while respecting each project's existing conventions.
 
-> **Project status: Early development.** The Python package and initial CLI are implemented. At this stage, the CLI only provides `--help` and `--version`; repository scanning, formatting, and readability analysis are not implemented yet. Codalume is not ready for production use.
+> **Project status: Early development.** The CLI can discover Python source files in an ordinary directory or a Git working tree. Formatter integration and readability analysis are planned.
 
 ## Why Codalume?
 
@@ -94,7 +94,7 @@ Keep shared project conventions in `AGENTS.md` rather than maintaining conflicti
 
 - [x] Establish repository, packaging, documentation, and initial continuous integration foundations.
 - [x] Implement the initial CLI and version/help commands.
-- [ ] Add repository and source-file discovery.
+- [x] Add repository and Python source-file discovery.
 - [ ] Integrate Python formatting and lint checks through Ruff.
 - [ ] Add normalized diagnostics and JSON reporting.
 - [ ] Add a safe diff and explicit write workflow.
@@ -127,9 +127,25 @@ The committed `uv.lock` gives contributors and CI the same dependency resolution
 ```bash
 uv run --locked codalume --version
 uv run --locked codalume --help
+uv run --locked codalume scan .
 ```
 
-The current CLI foundation supports these two options only. Scanning and formatting commands will be added in later milestones.
+### Scan source files
+
+`codalume scan [PATH]` scans the current directory by default. The selected
+directory sets the scan boundary, including when it is a subdirectory of a Git
+working tree. It prints one tab-separated `python` and relative path per
+`.py` or `.pyi` file, sorted by path. Paths containing control characters
+are JSON-quoted. An empty result is a successful scan. Invalid paths and
+discovery errors exit with status 2.
+
+In a Git working tree, Git must be on `PATH`. Codalume includes tracked and
+unignored untracked files, including Git's nested ignore rules, repository
+excludes, and global excludes. Ordinary directories use the same file-type
+and generated-directory filters. Git ignore rules apply in working trees.
+Discovery skips nested repositories, symlinks, and directories such as
+`.venv`, `node_modules`, `vendor`, `build`, and `dist`. Scans read local
+filesystem metadata and leave source files untouched.
 
 ### Run quality checks
 

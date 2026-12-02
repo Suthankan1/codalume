@@ -1,0 +1,160 @@
+"""Determine scan scope and enumerate local Python source files."""
+
+import os
+import shutil
+import stat
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+SKIP_DIRECTORIES = frozenset(
+    {
+        ".git",
+        ".hg",
+        ".svn",
+        ".venv",
+        ".tox",
+        ".nox",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        "__pycache__",
+        "build",
+        "dist",
+        "node_modules",
+        "site-packages",
+        "vendor",
+        "venv",
+    }
+)
+PYTHON_SUFFIXES = frozenset({".py", ".pyi"})
+
+
+class DiscoveryError(Exception):
+    """The requested directory could not be scanned."""
+
+
+@dataclass(frozen=True)
+class SourceTree:
+    root: Path
+    repository: Path | None
+    python_files: tuple[Path, ...]
+
+
+def is_link(info: os.stat_result) -> bool:
+    """Identify symbolic links and Windows reparse points."""
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def executable(name: str) -> str | None:
+    """Look up a tool using absolute PATH entries only."""
+    filename = f"{name}.exe" if os.name == "nt" else name
+    for entry in os.get_exec_path():
+        if os.path.isabs(entry):
+            found = shutil.which(os.path.join(entry, filename))
+            if found:
+                return found
+    return None
+
+
+def discover(path: Path) -> SourceTree:
+    """Scan the selected directory and return sorted paths relative to it."""
+    try:
+        info = path.lstat()
+        if is_link(info) or not stat.S_ISDIR(info.st_mode):
+            raise DiscoveryError(f"Expected a directory, got {str(path)!r}.")
+        root = path.resolve(strict=True)
+        marker = next((p for p in (root, *root.parents) if _git_marker(p)), None)
+        if marker is None:
+            candidates = _walk(root)
+            repository = None
+        else:
+            if is_link((marker / ".git").lstat()):
+                raise DiscoveryError("A linked .git marker is unsupported.")
+            git = executable("git")
+            if git is None:
+                raise DiscoveryError("Git is required to scan a Git working tree.")
+            top = _git(git, root, "rev-parse", "--show-toplevel").removesuffix(b"\n")
+            if os.name == "nt":
+                top = top.removesuffix(b"\r")
+            repository = Path(os.fsdecode(top)).resolve(strict=True)
+            if repository != marker or not root.is_relative_to(repository):
+                raise DiscoveryError("Git reported an unexpected working-tree root.")
+            listing = _git(
+                git, root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"
+            )
+            candidates = {Path(os.fsdecode(name)) for name in listing.split(b"\0") if name}
+        files = sorted(
+            (relative for relative in candidates if _is_python_file(root, relative)),
+            key=Path.as_posix,
+        )
+        return SourceTree(root, repository, tuple(files))
+    except (OSError, ValueError) as exc:
+        raise DiscoveryError(f"Could not scan {str(path)!r}: {exc}") from exc
+
+
+def _git_marker(directory: Path) -> bool:
+    try:
+        (directory / ".git").lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return True
+
+
+def _git(git: str, root: Path, *arguments: str) -> bytes:
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
+    try:
+        result = subprocess.run(
+            [git, "--no-pager", "-c", "core.fsmonitor=false", *arguments],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise DiscoveryError("Git timed out while discovering source files.") from exc
+    if result.returncode or result.stderr:
+        detail = os.fsdecode(result.stderr).strip()
+        raise DiscoveryError(f"Git could not list the working tree: {detail!r}")
+    return result.stdout
+
+
+def _walk(root: Path) -> set[Path]:
+    pending = [root]
+    files = set()
+    while pending:
+        for entry in pending.pop().iterdir():
+            try:
+                info = entry.lstat()
+            except FileNotFoundError:
+                continue
+            if is_link(info):
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                if entry.name not in SKIP_DIRECTORIES and not _git_marker(entry):
+                    pending.append(entry)
+            elif stat.S_ISREG(info.st_mode) and entry.suffix in PYTHON_SUFFIXES:
+                files.add(entry.relative_to(root))
+    return files
+
+
+def _is_python_file(root: Path, relative: Path) -> bool:
+    if relative.anchor or ".." in relative.parts or relative.suffix not in PYTHON_SUFFIXES:
+        return False
+    parent = root
+    try:
+        for part in relative.parts[:-1]:
+            parent /= part
+            info = parent.lstat()
+            if part in SKIP_DIRECTORIES or is_link(info) or not stat.S_ISDIR(info.st_mode):
+                return False
+            if _git_marker(parent):
+                return False
+        info = (root / relative).lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return stat.S_ISREG(info.st_mode) and not is_link(info)
