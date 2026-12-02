@@ -12,7 +12,14 @@ from codalume.biome import BiomeError, lint_biome
 from codalume.capabilities import CAPABILITIES, tool_availability
 from codalume.checks import run_check
 from codalume.diagnostics import Diagnostic, DiagnosticLimitError, github_annotation
-from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
+from codalume.discovery import (
+    GIT_EXECUTABLE,
+    DiscoveryError,
+    Language,
+    SourceTree,
+    discover,
+    language_of,
+)
 from codalume.external_formatter import (
     BIOME_LANGUAGES,
     ExternalFormatError,
@@ -116,11 +123,13 @@ def doctor(
         helper = " (optional Go readability helper)" if name in optional_helpers else ""
         typer.echo(f"  {name}: {state}{helper}")
 
-    if not all(availability.values()):
+    if any(not available for name, available in availability.items() if name != GIT_EXECUTABLE):
         typer.echo("Install the tools you need and add them to PATH. See the language setup guide:")
         typer.echo("  https://github.com/Suthankan1/codalume#language-support")
     if any(not availability[name] for name in optional_helpers):
         typer.echo("  https://github.com/Suthankan1/codalume#review-go-parameter-counts")
+    if not availability[GIT_EXECUTABLE]:
+        typer.echo("Install Git and add it to PATH to scan Git working trees.")
 
 
 @app.command()

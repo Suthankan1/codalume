@@ -157,9 +157,10 @@ uv run --locked codalume check src --format json
 
 ### Check your local setup
 
-Run `codalume doctor` to see which language tools are on `PATH`, whether
-guarded writes are supported by your platform, and where to find installation
-instructions. The optional Go helper is only needed for Go readability.
+Run `codalume doctor` to see which language tools and Git are on `PATH`,
+whether guarded writes are supported by your platform, and where to find
+installation instructions. Git is required for discovery in Git working
+trees. The optional Go helper is only needed for Go readability.
 
 Doctor checks absolute `PATH` entries. It does not run tools, read repository
 sources or configuration, install anything, or make network requests.

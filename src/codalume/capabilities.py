@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from codalume.biome import BIOME_EXECUTABLE
-from codalume.discovery import Language, executable
+from codalume.discovery import GIT_EXECUTABLE, Language, executable
 from codalume.external_formatter import BIOME_LANGUAGES, COMMANDS
 from codalume.go_readability import GO_READABILITY_EXECUTABLE
 from codalume.ruff_adapter import RUFF_EXECUTABLE
@@ -58,4 +58,5 @@ CAPABILITIES = tuple(
 def tool_availability() -> dict[str, bool]:
     """Report PATH presence once per executable without checking version compatibility."""
     names = dict.fromkeys(row.executable for row in CAPABILITIES if row.executable is not None)
+    names[GIT_EXECUTABLE] = None
     return {name: executable(name) is not None for name in names}

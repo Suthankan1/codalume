@@ -38,6 +38,9 @@ SKIP_DIRECTORIES = frozenset(
 )
 
 
+GIT_EXECUTABLE = "git"
+
+
 class Language(StrEnum):
     python = "python"
     go = "go"
@@ -123,7 +126,7 @@ def discover(path: Path) -> SourceTree:
         else:
             if is_link((marker / ".git").lstat()):
                 raise DiscoveryError("A linked .git marker is unsupported.")
-            git = executable("git")
+            git = executable(GIT_EXECUTABLE)
             if git is None:
                 raise DiscoveryError("Git is required to scan a Git working tree.")
             top = _git(git, root, "rev-parse", "--show-toplevel").removesuffix(b"\n")

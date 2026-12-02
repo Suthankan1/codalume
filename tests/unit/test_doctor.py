@@ -40,6 +40,8 @@ def test_doctor_reports_tools_and_platform_support(
     assert "codalume-go-readability: missing (optional Go readability helper)" in result.stdout
     assert "Install the tools you need and add them to PATH" in result.stdout
     assert "#review-go-parameter-counts" in result.stdout
+    assert "git: missing" in result.stdout
+    assert "Install Git and add it to PATH to scan Git working trees" in result.stdout
     assert str(tmp_path) not in result.stdout
 
 
@@ -59,7 +61,7 @@ def test_doctor_reports_path_errors_without_emitting_a_partial_report(
 
 
 def test_doctor_json_matches_documented_schema(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
-    for name in ("biome", "codalume-go-readability"):
+    for name in ("biome", "codalume-go-readability", "git"):
         tool = tmp_path / (f"{name}.exe" if os.name == "nt" else name)
         tool.write_bytes(b"invalid executable")
         tool.chmod(0o700)
@@ -81,3 +83,22 @@ def test_doctor_json_matches_documented_schema(tmp_path: Path, monkeypatch: Monk
     report = json.loads(absent.stdout)
     assert report["platform"]["guarded_writes"] is True
     assert all(tool["available"] is False for tool in report["tools"])
+
+
+def test_missing_git_is_informational_for_doctor_and_required_for_worktrees(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", "")
+    report = runner.invoke(cli.app, ["doctor", "--format=json"])
+    assert report.exit_code == 0
+    tools = json.loads(report.stdout)["tools"]
+    [git] = [tool for tool in tools if tool["name"] == "git"]
+    assert git == {"name": "git", "available": False, "optional_helper": False}
+
+    scan = ["scan", str(tmp_path)]
+    assert runner.invoke(cli.app, scan).exit_code == 0
+    (tmp_path / ".git").mkdir()
+    working_tree = runner.invoke(cli.app, scan)
+    assert working_tree.exit_code == 2
+    assert working_tree.stdout == ""
+    assert "Git is required to scan a Git working tree" in working_tree.stderr
