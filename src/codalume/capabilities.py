@@ -37,7 +37,11 @@ def _capabilities_for(language: Language) -> tuple[Capability, ...]:
         Capability(language, "format", formatter),
     )
     if language in BIOME_LANGUAGES:
-        return (*operations, Capability(language, "check --lint --isolated", BIOME_EXECUTABLE))
+        return (
+            *operations,
+            Capability(language, "check --lint --isolated", BIOME_EXECUTABLE),
+            Capability(language, "readability", BIOME_EXECUTABLE),
+        )
     if language == Language.go:
         return (
             *operations,
