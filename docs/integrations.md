@@ -1,7 +1,7 @@
 # CI and editor integration
 
 Codalume can report Python findings to GitHub Actions or VS Code. GitHub
-annotations also support Go and Java formatting findings. Both examples run read-only
+annotations also support Go, Java, and JavaScript formatting findings. Both examples run read-only
 checks and leave formatting or fixes to an explicit CLI command.
 
 ## GitHub Actions
@@ -14,6 +14,8 @@ and may display them in the pull request.
 Use `check --language go --format github` to annotate Go formatting findings on
 a runner with `gofmt` on `PATH`. Use `check --language java --format github`
 with `google-java-format` on `PATH` for Java formatting findings.
+Use `check --language javascript --format github` with `biome` on `PATH`
+for JavaScript formatting findings.
 
 Add this workflow to the repository you want to check. Replace
 `REPLACE_WITH_A_FULL_COMMIT_SHA` with the full SHA of the Codalume revision you

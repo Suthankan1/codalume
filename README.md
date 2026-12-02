@@ -58,7 +58,7 @@ Semantic refactoring is deliberately separate from formatting and safe lint fixe
 | Python | Ruff 0.17.6 | Ruff lint and safe fixes, AST readability |
 | Go | gofmt from the Go toolchain | Go formatting diagnostics |
 | Java | Google Java Format 2.0.0 | Java formatting diagnostics |
-| JavaScript / TypeScript | Biome 2.6.9 | |
+| JavaScript / TypeScript | Biome 2.6.9 | JavaScript formatting diagnostics |
 | C# | CSharpier 1.4.2 | |
 | Terraform | Terraform 1.16.3 | |
 
@@ -281,6 +281,7 @@ preview and supports text, JSON, and GitHub annotations.
 
 ```bash
 codalume format [PATH] --language javascript --diff
+codalume check [PATH] --language javascript --format json
 codalume format [PATH] --language typescript --write
 ```
 
@@ -288,10 +289,12 @@ Put the [Biome 2.6.9](https://biomejs.dev/reference/cli/#biome-format) executabl
 on `PATH` as `biome` (or `biome.exe` on Windows). Codalume passes the
 source snapshot and its existing filename to Biome. This lets Biome select
 native formatter settings and exclusions while Codalume controls writes.
-Choose either JavaScript or TypeScript for each run.
-Use `--isolated` to format with Biome defaults. In that mode Codalume runs
-Biome from a temporary directory under a minimal configuration and supplies
-only the source bytes and the language extension. Project settings and
+Choose either JavaScript or TypeScript for each format run.
+`check --language javascript` reports `JS001` at the first changed line
+of each JavaScript file in text, JSON, or GitHub output. Use `--isolated`
+with format or JavaScript check to apply Biome defaults. Codalume runs Biome
+from a temporary directory under a minimal configuration and supplies only
+the source bytes and the language extension. Project settings and
 Biome exclusions are skipped. Codalume's own discovery and Git exclusions
 still apply.
 

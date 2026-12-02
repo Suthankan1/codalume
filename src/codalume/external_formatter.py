@@ -41,7 +41,11 @@ COMMANDS = {
         "-",
     ),
 }
-_FORMAT_CHECK_CODES = {Language.go: "GO001", Language.java: "JAVA001"}
+_FORMAT_CHECK_CODES = {
+    Language.go: "GO001",
+    Language.java: "JAVA001",
+    Language.javascript: "JS001",
+}
 
 FILENAME_OPTIONS = {"biome": "--stdin-file-path", "csharpier": "--stdin-path"}
 STARTUP_ENV = frozenset(
@@ -161,10 +165,11 @@ def _format_finding(change: SourceChange, language: Language) -> Diagnostic:
     )
 
 
-def check_external_format(sources: SourceTree, language: Language) -> list[Diagnostic]:
-    return sorted_diagnostics(
-        _format_finding(change, language) for change in propose_external_format(sources, language)
-    )
+def check_external_format(
+    sources: SourceTree, language: Language, *, isolated: bool = False
+) -> list[Diagnostic]:
+    proposals = propose_external_format(sources, language, isolated=isolated)
+    return sorted_diagnostics(_format_finding(change, language) for change in proposals)
 
 
 def check_go_format(sources: SourceTree) -> list[Diagnostic]:

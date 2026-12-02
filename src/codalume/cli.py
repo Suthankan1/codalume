@@ -80,6 +80,10 @@ class CheckLanguage(StrEnum):
     python = Language.python
     go = Language.go
     java = Language.java
+    javascript = Language.javascript
+
+
+_FORMAT_LANGUAGE_NAMES = {CheckLanguage.javascript: "JavaScript"}
 
 
 IsolatedOption = Annotated[
@@ -93,20 +97,28 @@ def check(
     output: Annotated[
         ReportFormat, typer.Option("--format", help="Diagnostic output format.")
     ] = ReportFormat.text,
-    isolated: IsolatedOption = False,
+    isolated: Annotated[
+        bool, typer.Option("--isolated", help="Use built-in Ruff or Biome settings.")
+    ] = False,
     language: Annotated[
         CheckLanguage, typer.Option(help="Language to check.")
     ] = CheckLanguage.python,
 ) -> None:
-    """Report Python lint findings or formatting findings for Go and Java."""
+    """Report Python lint findings or formatting findings for Go, Java, and JavaScript."""
     sources = _sources(path)
     try:
         if language == CheckLanguage.python:
             findings = lint(sources, isolated=isolated)
             empty_message = "No lint findings."
         else:
-            findings = check_external_format(sources, Language(language))
-            empty_message = f"No {language.value.capitalize()} formatting findings."
+            formatter_language = Language(language)
+            findings = check_external_format(
+                sources,
+                formatter_language,
+                isolated=isolated and formatter_language in BIOME_LANGUAGES,
+            )
+            name = _FORMAT_LANGUAGE_NAMES.get(language, language.value.capitalize())
+            empty_message = f"No {name} formatting findings."
     except (DiagnosticLimitError, ExternalFormatError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
