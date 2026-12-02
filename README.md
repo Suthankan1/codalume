@@ -150,6 +150,10 @@ Discovery skips nested repositories, symlinks, and directories such as
 `.venv`, `node_modules`, `vendor`, `build`, `dist`, Maven's `target`, and Terraform's
 `.terraform`. Scans read local filesystem metadata and leave source files untouched.
 
+Commands that read source content reject individual files larger than 8 MiB
+with exit status 2. The same limit applies to `pyproject.toml` when Codalume
+loads its readability settings. `scan` still lists eligible files of any size.
+
 ### Check Python code
 
 `codalume check [PATH] [--format text|json|github]` lints the Python files selected by

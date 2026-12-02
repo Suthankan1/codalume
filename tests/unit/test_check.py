@@ -6,7 +6,7 @@ from typer.testing import CliRunner
 
 from codalume import ruff_adapter
 from codalume.cli import app
-from codalume.source_io import SourceError, read_source
+from codalume.source_io import MAX_SOURCE_BYTES, SourceError, read_source
 
 runner = CliRunner()
 
@@ -74,6 +74,22 @@ def test_check_reports_missing_ruff(tmp_path: Path, monkeypatch) -> None:
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "Ruff is required" in result.stderr
+
+
+def test_analysis_refuses_oversized_source_but_scan_lists_it(tmp_path: Path) -> None:
+    file = tmp_path / "large.py"
+    with file.open("wb") as stream:
+        stream.truncate(MAX_SOURCE_BYTES + 1)
+
+    scan = runner.invoke(app, ["scan", str(tmp_path)])
+    assert scan.exit_code == 0
+    assert scan.stdout == "python\tlarge.py\n"
+
+    check = runner.invoke(app, ["check", str(tmp_path), "--format", "json"])
+    assert check.exit_code == 2
+    assert check.stdout == ""
+    assert "large.py" in check.stderr
+    assert "8 MiB limit" in check.stderr
 
 
 def test_source_rejects_replaced_links_and_escape(tmp_path: Path) -> None:
