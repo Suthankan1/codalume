@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from codalume import cli
+from codalume import cli, source_edit
 from codalume.cli import app
 from codalume.discovery import discover
 from codalume.ruff_adapter import propose_changes
@@ -38,6 +38,37 @@ def test_format_reports_invalid_source_without_partial_preview(tmp_path: Path) -
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "z.py" in result.stderr
+
+
+def test_format_rejects_output_too_large_to_check_again(tmp_path: Path, monkeypatch) -> None:
+    source = tmp_path / "file.py"
+    source.write_bytes(b"x=1\n")
+    monkeypatch.setattr(source_edit, "MAX_SOURCE_BYTES", 5)
+
+    result = runner.invoke(app, ["format", str(tmp_path), "--diff"])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "Proposed output for 'file.py' exceeds" in result.stderr
+    assert source.read_bytes() == b"x=1\n"
+
+
+@pytest.mark.parametrize("mode", ["--diff", pytest.param("--write", marks=requires_write)])
+def test_format_exceeding_edit_budget_applies_nothing(
+    tmp_path: Path, monkeypatch, mode: str
+) -> None:
+    for file in ("a.py", "z.py"):
+        (tmp_path / file).write_bytes(b"x=1\n")
+    # Each change retains 4 original and 6 formatted bytes.
+    monkeypatch.setattr(source_edit, "_MAX_CHANGE_BYTES", 10)
+
+    result = runner.invoke(app, ["format", str(tmp_path), mode])
+
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert "at 'z.py'. Select a smaller directory." in result.stderr
+    assert (tmp_path / "a.py").read_bytes() == (tmp_path / "z.py").read_bytes() == b"x=1\n"
+    assert not list(tmp_path.glob(".codalume-*.tmp"))
 
 
 @requires_write

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import SourceTree, executable
-from codalume.source_edit import SourceChange
+from codalume.source_edit import EditProposals, SourceChange
 from codalume.source_io import read_snapshot, read_source
 from codalume.tool_process import ToolOutputError, run_tool
 
@@ -81,7 +81,7 @@ def propose_changes(
     sources: SourceTree, *, lint_fixes: bool, isolated: bool = False
 ) -> list[SourceChange]:
     tool = require_ruff()
-    changes = []
+    proposals = EditProposals()
     config = ("--isolated",) if isolated else ()
     for file in sources.python_files:
         before = read_snapshot(sources.root, file)
@@ -107,8 +107,8 @@ def propose_changes(
         if result.stdout != before.content:
             if lint_fixes and not isolated:
                 _verify_fix_safety(tool, sources.root, file)
-            changes.append(SourceChange(file, before, result.stdout))
-    return changes
+            proposals.add(file, before, result.stdout)
+    return proposals.changes
 
 
 def _location(item: object) -> tuple[int, int]:
