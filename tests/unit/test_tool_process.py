@@ -83,3 +83,23 @@ def test_interrupted_tool_group_is_signalled_and_leader_reaped(tmp_path, monkeyp
     assert sent == signal.SIGKILL
     with pytest.raises(ChildProcessError):
         os.waitpid(leader, os.WNOHANG)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires POSIX process groups")
+def test_denied_group_signal_preserves_output_error_and_reaps_child(tmp_path, monkeypatch):
+    groups = []
+
+    def deny_group_signal(group, _signal):
+        groups.append(group)
+        raise PermissionError("process group signal denied")
+
+    monkeypatch.setattr(os, "killpg", deny_group_signal)
+    monkeypatch.setattr(tool_process, "_STDOUT_LIMIT", 1)
+    command = [sys.executable, "-c", "import time; print('ok', flush=True); time.sleep(30)"]
+
+    with pytest.raises(ToolOutputError, match="stdout exceeded 1 bytes"):
+        run_tool(command, cwd=tmp_path, env=dict(os.environ), timeout=5)
+
+    [leader] = groups
+    with pytest.raises(ChildProcessError):
+        os.waitpid(leader, os.WNOHANG)
