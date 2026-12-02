@@ -24,6 +24,7 @@ SKIP_DIRECTORIES = frozenset(
         "dist",
         "node_modules",
         "site-packages",
+        "target",
         "vendor",
         "venv",
     }
@@ -33,9 +34,15 @@ SKIP_DIRECTORIES = frozenset(
 class Language(StrEnum):
     python = "python"
     go = "go"
+    java = "java"
 
 
-_FILE_LANGUAGES = {".py": Language.python, ".pyi": Language.python, ".go": Language.go}
+_FILE_LANGUAGES = {
+    ".py": Language.python,
+    ".pyi": Language.python,
+    ".go": Language.go,
+    ".java": Language.java,
+}
 
 
 def language_of(file: Path) -> Language | None:
