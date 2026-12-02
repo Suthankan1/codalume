@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add opt-in Go parameter-count readability with a local helper.
 - Extend isolated Biome lint to TypeScript and TSX.
 - Add opt-in isolated JavaScript lint with Biome 2.6.9.
 - Add C# formatting diagnostics through `check --language csharp`.

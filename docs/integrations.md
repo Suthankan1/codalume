@@ -12,6 +12,9 @@ files and lines. For a nested scan in a Git working tree, the annotation paths
 are relative to the repository root. A clean run exits 0, findings exit 1,
 and operational errors exit 2. GitHub displays annotations in the workflow
 and may display them in the pull request.
+Use `readability --language go --max-parameters 6 --format github`
+with the [optional Go helper](../README.md#review-go-parameter-counts)
+on `PATH` to annotate Go parameter-count findings.
 Use `check --language go --format github` to annotate Go formatting findings on
 a runner with `gofmt` on `PATH`. Use `check --language java --format github`
 with `google-java-format` on `PATH` for Java formatting findings.

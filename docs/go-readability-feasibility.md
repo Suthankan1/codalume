@@ -23,7 +23,8 @@ From the Codalume checkout, run:
 
 ```sh
 probe_dir="$(mktemp -d)"
-cp scripts/go_readability_probe.go "$probe_dir/main.go"
+git show b7ebc8f2ba9ddbdb15ff0ad63ba920b4c14629df:scripts/go_readability_probe.go \
+    > "$probe_dir/main.go"
 (
     cd "$probe_dir" || exit
     env GOENV=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOWORK=off \
@@ -72,7 +73,8 @@ provides formatter output. A separate parser dependency in Python would
 need its own grammar and distribution review.
 
 A narrowly scoped implementation is feasible with an explicitly installed
-helper. The first implementation should define a small, versioned response,
+helper. See the [Go readability setup](../README.md#review-go-parameter-counts)
+for the optional tool. The first implementation should define a small, versioned response,
 use the existing snapshot and process limits, and require an explicit
 maximum-parameters threshold. It should use physical positions and preserve
 source order. Add tests for malformed Go, helper errors and invalid

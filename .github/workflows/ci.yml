@@ -109,6 +109,16 @@ jobs:
           dotnet tool install csharpier --version 1.4.2 --tool-path "$formatter_dir" \
             --source "$package_dir" --allow-roll-forward
 
+      - name: Build the optional Go readability test helper
+        if: runner.os == 'Linux'
+        run: |
+          helper_dir="$RUNNER_TEMP/codalume-readability"
+          mkdir -p "$helper_dir"
+          env GOENV=off GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+              GOWORK=off GOFLAGS= CGO_ENABLED=0 go build \
+              -o "$helper_dir/codalume-go-readability" tools/codalume-go-readability/main.go
+          echo "$helper_dir" >> "$GITHUB_PATH"
+
       - name: Run tests
         run: uv run --locked pytest
 

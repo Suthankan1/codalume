@@ -1,0 +1,97 @@
+"""Normalize parameter counts from the optional Go readability helper."""
+
+import json
+import os
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+
+from codalume.diagnostics import Diagnostic, sorted_diagnostics
+from codalume.discovery import Language, SourceTree, executable
+from codalume.readability import ReadabilityError
+from codalume.source_io import read_source
+from codalume.tool_process import ToolOutputError, run_tool
+
+_TOOL = "codalume-go-readability"
+
+
+def _position(item: dict[str, object]) -> tuple[int, int]:
+    line, column = item["line"], item["column"]
+    if type(line) is not int or type(column) is not int or min(line, column) < 1:
+        raise ValueError("invalid position")
+    return line, column
+
+
+def _normalize(file: Path, output: bytes, max_parameters: int) -> Iterator[Diagnostic]:
+    try:
+        report = json.loads(output)
+        version, functions, parse_error = (
+            report["schema_version"],
+            report["functions"],
+            report["parse_error"],
+        )
+        if type(version) is not int or version != 1 or not isinstance(functions, list):
+            raise ValueError("unsupported report")
+        path = file.as_posix()
+        if parse_error is not None:
+            line, column = _position(parse_error)
+            message = parse_error["message"]
+            if functions or not isinstance(message, str) or not message:
+                raise ValueError("invalid parse result")
+            yield Diagnostic(
+                path,
+                line,
+                column,
+                line,
+                column + 1,
+                "GO000",
+                f"Could not parse Go: {message}",
+                "error",
+            )
+            return
+
+        for function in functions:
+            line, column = _position(function)
+            name, count = function["name"], function["parameters"]
+            if not isinstance(name, str) or not name or type(count) is not int or count < 0:
+                raise ValueError("invalid parameter count")
+            if count > max_parameters:
+                yield Diagnostic(
+                    path,
+                    line,
+                    column,
+                    line,
+                    column + 1,
+                    "GO002",
+                    f"Function {name!r} declares {count} parameters (limit {max_parameters}).",
+                    "warning",
+                )
+    except (KeyError, RecursionError, TypeError, ValueError) as exc:
+        raise ReadabilityError(
+            f"Go helper returned invalid diagnostics for {file.as_posix()!r}."
+        ) from exc
+
+
+def analyze_go(sources: SourceTree, max_parameters: int) -> list[Diagnostic]:
+    """Report parameter counts using source snapshots and a trusted local helper."""
+    tool = executable(_TOOL)
+    if tool is None:
+        raise ReadabilityError(f"Put {_TOOL} on PATH. See the Go readability setup in the README.")
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GO")}
+
+    def findings() -> Iterator[Diagnostic]:
+        for file in sources.files_for(Language.go):
+            content = read_source(sources.root, file)
+            try:
+                result = run_tool([tool], cwd=sources.root, env=env, content=content)
+            except subprocess.TimeoutExpired as exc:
+                raise ReadabilityError(f"Go helper timed out on {file.as_posix()!r}.") from exc
+            except (ToolOutputError, OSError, ValueError) as exc:
+                raise ReadabilityError(f"Go helper failed on {file.as_posix()!r}: {exc}") from exc
+            if result.returncode:
+                raise ReadabilityError(
+                    f"Go helper failed on {file.as_posix()!r} (exit {result.returncode})."
+                )
+            yield from _normalize(file, result.stdout, max_parameters)
+
+    return sorted_diagnostics(findings())
