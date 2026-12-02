@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
-from codalume.diagnostics import Diagnostic
+from codalume.diagnostics import Diagnostic, github_annotation
 from codalume.discovery import DiscoveryError, Language, SourceTree, discover, language_of
 from codalume.external_formatter import ExternalFormatError, propose_external_format
 from codalume.readability import ReadabilityError, analyze, load_limits
@@ -68,6 +68,7 @@ def scan(
 class ReportFormat(StrEnum):
     text = "text"
     json = "json"
+    github = "github"
 
 
 @app.command()
@@ -78,20 +79,30 @@ def check(
     ] = ReportFormat.text,
 ) -> None:
     """Lint discovered Python files with Ruff."""
+    sources = _sources(path)
     try:
-        findings = lint(_sources(path))
+        findings = lint(sources)
     except (RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
-    _report(findings, output, empty_message="No lint findings.")
+    _report(findings, output, sources, empty_message="No lint findings.")
 
 
 def _report(
-    findings: list[Diagnostic], output: ReportFormat, *, empty_message: str = "No findings."
+    findings: list[Diagnostic],
+    output: ReportFormat,
+    sources: SourceTree,
+    *,
+    empty_message: str = "No findings.",
 ) -> None:
     if output == ReportFormat.json:
         typer.echo(json.dumps({"schema_version": 1, "diagnostics": [asdict(d) for d in findings]}))
+    elif output == ReportFormat.github:
+        prefix = sources.root.relative_to(sources.repository) if sources.repository else Path()
+        for finding in findings:
+            file = (prefix / finding.path).as_posix()
+            typer.echo(github_annotation(finding, file))
     else:
         for finding in findings:
             location = f"{_display(finding.path)}:{finding.line}:{finding.column}"
@@ -195,4 +206,4 @@ def readability(
     except (ReadabilityError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
-    _report(findings, output)
+    _report(findings, output, sources)
