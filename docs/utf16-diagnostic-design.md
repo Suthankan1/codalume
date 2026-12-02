@@ -58,6 +58,22 @@ can normalize within its existing worker window so it does not accumulate
 a repository-wide source cache. Keep the existing source-byte and
 diagnostic budgets, and decline to reopen a file to recover coordinates.
 
-Before implementation, verify ranges around EOF, CRLF, encoding cookies,
-UTF-8 BOMs, parser-specific fallback spans, and any cross-platform
-differences. The design fixture does not add a public output mode.
+## Measured source and parser boundaries
+
+The boundary tests replay these observations with the pinned Ruff 0.17.6,
+Biome 2.6.9, and Go 1.26.0 helper. The BOM fixtures start at the same
+physical line and use CRLF line endings.
+
+| Producer | Current v1 range | Proposed treatment |
+| --- | --- | --- |
+| Ruff F821 with a BOM | `missing` at columns 7–14. Ruff has already excluded the BOM. | Use decoded text after the leading BOM. The ASCII fixture remains at 7–14. |
+| Python AST with a BOM | `def` starts at column 1. | Convert AST UTF-8 offsets after Python's BOM and encoding detection, preserving the 1–2 range here. |
+| Biome lint with a BOM | `==` at columns 29–31. The BOM occupies one code-point column. | Adjust for the leading BOM when normalizing to decoded text, producing 28–30 here. |
+| Go declaration with a BOM | `func` starts at byte column 18. The BOM occupies three bytes. | Use the helper's byte offset to recover the character boundary, then exclude the BOM when counting UTF-16. The fixture starts at column 15. |
+| File with a Python Latin-1 cookie and a non-UTF-8 byte | Python AST analysis succeeds and Ruff stdin exits 2. | Preserve each adapter's supported decoding. AST conversion can use its decoded source. |
+| CPython 3.11 invalid f-string | The parser reports column 4 in synthesized expression text. CPython 3.12 through 3.15 report column 11 in the original line for this fixture. | Compare the parser's context to the guarded source before using a direct conversion. A synthesized range remains unconvertible under this design. |
+| Go EOF after a final newline | A parse report gives line 2, columns 14–15 for a visible line of length 12. | A helper report would need the exact byte offset or an explicit EOF marker to map this case. Reject an unverifiable range in v2. |
+
+Run `uv run --locked pytest -q tests/unit/test_diagnostic_position_boundaries.py`
+to reproduce the current behavior. The proposed fixture describes a design
+and the current CLI keeps its existing output modes.
