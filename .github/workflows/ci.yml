@@ -115,6 +115,8 @@ jobs:
           helper_dir="$RUNNER_TEMP/codalume-readability"
           mkdir -p "$helper_dir"
           env GOENV=off GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+              GOWORK=off GOFLAGS= CGO_ENABLED=0 go test ./tools/codalume-go-readability
+          env GOENV=off GO111MODULE=off GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
               GOWORK=off GOFLAGS= CGO_ENABLED=0 go build \
               -o "$helper_dir/codalume-go-readability" tools/codalume-go-readability/main.go
           echo "$helper_dir" >> "$GITHUB_PATH"

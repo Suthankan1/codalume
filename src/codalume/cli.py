@@ -378,12 +378,14 @@ def readability(
     """Report function readability findings for Python or Go."""
     try:
         if language == ReadabilityLanguage.go:
-            if max_parameters is None:
-                raise ReadabilityError("Go readability requires an explicit --max-parameters.")
-            if max_function_lines is not None or max_nesting is not None:
-                raise ReadabilityError("Go readability supports the --max-parameters threshold.")
+            if max_parameters is None and max_function_lines is None:
+                raise ReadabilityError(
+                    "Go readability requires an explicit --max-parameters or --max-function-lines."
+                )
+            if max_nesting is not None:
+                raise ReadabilityError("Go readability does not support --max-nesting.")
             sources = _sources(path)
-            findings = analyze_go(sources, max_parameters)
+            findings = analyze_go(sources, max_parameters, max_function_lines=max_function_lines)
         else:
             sources = _sources(path)
             limits = load_limits(

@@ -30,8 +30,7 @@ def arguments(root: Path, limit: int = 1) -> list[str]:
     ("options", "message"),
     [
         ([], "requires an explicit --max-parameters"),
-        (["--max-parameters=1", "--max-function-lines=2"], "supports the --max-parameters"),
-        (["--max-parameters=1", "--max-nesting=2"], "supports the --max-parameters"),
+        (["--max-parameters=1", "--max-nesting=2"], "does not support --max-nesting"),
     ],
 )
 def test_go_readability_reports_threshold_errors(tmp_path, options, message):
@@ -116,6 +115,70 @@ def test_go_readability_reports_the_physical_parse_error(tmp_path: Path) -> None
     )
     assert finding["severity"] == "error"
     assert source.read_bytes() == original
+
+
+@requires_helper
+def test_go_span_reports_physical_methods_above_limit(tmp_path: Path) -> None:
+    source = tmp_path / "methods.go"
+    original = (
+        b"package demo\n\n"
+        b"type T struct{}\n"
+        b"//line decoy.go:900\n"
+        b"func (T) Measure(a, b int) {\n"
+        b"    _ = func() {\n"
+        b"    }\n"
+        b"}\n"
+        b"func small() {}\n"
+    )
+    source.write_bytes(original)
+    command = ["readability", str(tmp_path), "--language=go", "--format=json"]
+
+    span = runner.invoke(app, [*command, "--max-function-lines=3"])
+    assert span.exit_code == 1, span.stderr
+    [finding] = json.loads(span.stdout)["diagnostics"]
+    assert (finding["code"], finding["line"], finding["column"]) == ("GO003", 5, 1)
+    assert finding["message"] == "Function 'Measure' spans 4 lines (limit 3)."
+
+    at_limit = runner.invoke(app, [*command, "--max-function-lines=4"])
+    assert at_limit.exit_code == 0, at_limit.stderr
+    assert json.loads(at_limit.stdout)["diagnostics"] == []
+
+    both = runner.invoke(app, [*command, "--max-function-lines=3", "--max-parameters=1"])
+    assert both.exit_code == 1, both.stderr
+    assert [row["code"] for row in json.loads(both.stdout)["diagnostics"]] == ["GO002", "GO003"]
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("version", "end_line", "error"),
+    [
+        (1, None, "Rebuild codalume-go-readability"),
+        (2, None, "invalid diagnostics"),
+        (2, 0, "invalid diagnostics"),
+        (2, 100, "invalid diagnostics"),
+        (2, True, "invalid diagnostics"),
+    ],
+)
+def test_go_span_rejects_incompatible_and_invalid_helper_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: int, end_line: object, error: str
+) -> None:
+    (tmp_path / "example.go").write_bytes(b"package demo\nfunc Example() {}\n")
+    monkeypatch.setattr(go_readability, "executable", lambda _: "helper")
+    item = {"name": "Example", "line": 2, "column": 1, "parameters": 0, "end_line": end_line}
+    report = {"schema_version": version, "functions": [item], "parse_error": None}
+
+    def tool(command, **kwargs):
+        assert command == ["helper", "--function-span"]
+        return subprocess.CompletedProcess(command, 0, json.dumps(report).encode())
+
+    monkeypatch.setattr(go_readability, "run_tool", tool)
+    result = runner.invoke(
+        app,
+        ["readability", str(tmp_path), "--language=go", "--max-function-lines=1", "--format=json"],
+    )
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert error in result.stderr
 
 
 @pytest.mark.parametrize("failure", ["status", "schema", "location"])

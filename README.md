@@ -438,6 +438,7 @@ export PATH="$go_helper_dir:$PATH"
 
 ```bash
 codalume readability [PATH] --language go --max-parameters 6 --format json
+codalume readability [PATH] --language go --max-function-lines 40 --format json
 ```
 
 On Windows, name the helper `codalume-go-readability.exe`. The helper
@@ -448,9 +449,17 @@ inputs to a function or method. The count covers the parameter list,
 excluding receivers, results, and generic type parameters. Go parse
 findings use `GO000`.
 
-Go uses the explicit `--max-parameters` threshold. The Python span and
-nesting settings apply to Python. Text, JSON, GitHub output, and exit
-statuses follow the same reporting contract as other checks.
+A `GO003` warning reports a declaration's inclusive span in physical source
+lines, from its `func` keyword to its last token. Blank lines and comments
+within that range count. The rule covers functions and methods, including
+declarations without a body. It does not report anonymous function literals
+separately. It reports declarations strictly above the selected limit.
+
+Go requires an explicit `--max-parameters`, `--max-function-lines`, or both.
+The Python readability table applies to Python. An existing v1 helper still
+works for parameter counts. Rebuild the helper from a current checkout to
+request function spans. Text, JSON, GitHub output, and exit statuses follow
+the same reporting contract as other checks.
 
 ### Audit a mixed-language directory
 
