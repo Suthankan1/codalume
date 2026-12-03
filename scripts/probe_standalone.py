@@ -1,6 +1,7 @@
 """Build and compare a disposable standalone CLI and the Python wheel."""
 
 import argparse
+import difflib
 import json
 import os
 import platform
@@ -132,11 +133,24 @@ def _compare(packaged: Path, wheel: Path, workspace: Path, environment: dict[str
                 f"bundle {packaged_result.returncode}, wheel {wheel_result.returncode}. "
                 f"{packaged_result.stderr} {wheel_result.stderr}"
             )
-        if (packaged_result.stdout, packaged_result.stderr) != (
-            wheel_result.stdout,
-            wheel_result.stderr,
-        ):
-            raise RuntimeError(f"Output mismatch for {args}.")
+        for stream in ("stdout", "stderr"):
+            wheel_output = getattr(wheel_result, stream)
+            bundle_output = getattr(packaged_result, stream)
+            if os.name == "nt":
+                # The Windows launchers may display the executable suffix differently.
+                wheel_output = wheel_output.replace("codalume.exe", "codalume")
+                bundle_output = bundle_output.replace("codalume.exe", "codalume")
+            if bundle_output != wheel_output:
+                difference = "\n".join(
+                    difflib.unified_diff(
+                        wheel_output.splitlines(),
+                        bundle_output.splitlines(),
+                        fromfile=f"wheel {stream}",
+                        tofile=f"bundle {stream}",
+                        lineterm="",
+                    )
+                )
+                raise RuntimeError(f"Output mismatch for {args}.\n{difference}")
         if expected_code == 1:
             report = json.loads(packaged_result.stdout)
             (finding,) = report["diagnostics"]
