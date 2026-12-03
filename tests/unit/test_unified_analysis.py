@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -126,18 +128,32 @@ def test_seven_language_analysis_matches_explicit_audit(tmp_path: Path) -> None:
     missing = [name for name in names if executable(name) is None]
     if missing:
         pytest.skip(f"Seven-language execution requires {', '.join(missing)}.")
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    private_tools = tmp_path / "tools"
+    private_tools.mkdir(mode=0o700)
+    # Hosted SDK caches can have shared writable ancestors. Run the same pinned tools
+    # from a private fixture directory so this tests a valid trusted installation.
+    for name in ("gofmt", "go"):
+        installed = executable(name)
+        if installed is not None:
+            copy = private_tools / Path(installed).name
+            shutil.copyfile(installed, copy)
+            copy.chmod(0o700)
+    env = {"PATH": str(private_tools) + os.pathsep + os.environ.get("PATH", "")}
     for name, source in _FIXTURES.items():
-        (tmp_path / name).write_bytes(source)
+        (workspace / name).write_bytes(source)
     audit = runner.invoke(
         app,
         [
             "audit",
-            str(tmp_path),
+            str(workspace),
             "--format=json-v2",
             *(f"--check={language}" for language in Language),
         ],
+        env=env,
     )
-    result = runner.invoke(app, ["analyze", str(tmp_path), "--format=json-v1"])
+    result = runner.invoke(app, ["analyze", str(workspace), "--format=json-v1"], env=env)
     envelope = json.loads(result.stdout)
     unavailable = [
         (item["id"], item["message"])
@@ -148,4 +164,4 @@ def test_seven_language_analysis_matches_explicit_audit(tmp_path: Path) -> None:
     _schema().validate(envelope)
     assert envelope["result"]["outcome"] == "completed"
     assert envelope["result"]["diagnostics"] == json.loads(audit.stdout)
-    assert {name: (tmp_path / name).read_bytes() for name in _FIXTURES} == _FIXTURES
+    assert {name: (workspace / name).read_bytes() for name in _FIXTURES} == _FIXTURES
