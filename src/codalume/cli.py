@@ -171,11 +171,14 @@ ManagedOption = Annotated[
 class ManagedToolName(StrEnum):
     ruff = "ruff"
     google_java_format = "google-java-format"
+    biome = "biome"
 
 
 _MANAGED_TOOLS = {
     Language.python: ManagedToolName.ruff,
     Language.java: ManagedToolName.google_java_format,
+    Language.javascript: ManagedToolName.biome,
+    Language.typescript: ManagedToolName.biome,
 }
 
 
@@ -214,6 +217,21 @@ def _managed_executable(
     return require_cached_tool(tool.value, sources.repository or sources.root)
 
 
+def _managed_format_tool(
+    language: Language, *, managed: bool, isolated: bool
+) -> ManagedToolName | None:
+    if not managed:
+        return None
+    tool = _MANAGED_TOOLS.get(language)
+    if tool is None:
+        raise ManagedSetupError(
+            "--managed is currently available for Python, Java, JavaScript and TypeScript."
+        )
+    if tool == ManagedToolName.biome and not isolated:
+        raise ManagedSetupError("Managed Biome requires --isolated for checking and formatting.")
+    return tool
+
+
 @app.command()
 def check(
     path: Annotated[Path, typer.Argument(help="Directory to check.")] = Path("."),
@@ -240,9 +258,7 @@ def check(
     """Report lint or formatting findings for the selected language."""
     selected_language = Language(language)
     try:
-        tool = _MANAGED_TOOLS.get(selected_language) if managed else None
-        if managed and tool is None:
-            raise ManagedSetupError("--managed is currently available for Python and Java.")
+        tool = _managed_format_tool(selected_language, managed=managed, isolated=isolated)
         if lint_rules and (selected_language not in BIOME_LANGUAGES or not isolated):
             raise BiomeError(
                 "Use --lint --isolated with --language javascript or --language typescript."
@@ -366,9 +382,7 @@ def _edit(
         typer.echo("codalume: Choose one of --diff and --write.", err=True)
         raise typer.Exit(2)
     try:
-        tool = _MANAGED_TOOLS.get(language) if managed else None
-        if managed and tool is None:
-            raise ManagedSetupError("--managed is currently available for Python and Java.")
+        tool = _managed_format_tool(language, managed=managed, isolated=isolated)
         if isolated and language != Language.python and language not in BIOME_LANGUAGES:
             raise SourceError(
                 "--isolated is only available for Python, JavaScript, and TypeScript formatting."
@@ -485,11 +499,16 @@ def readability(
         int | None,
         typer.Option(min=1, max=254, help="Opt-in Biome cognitive complexity limit for JS or TS."),
     ] = None,
+    managed: ManagedOption = False,
 ) -> None:
     """Report readability findings for Python, Go, JavaScript, or TypeScript."""
     selected_language = Language(language)
     utf16 = output == ReportFormat.json_v2
     try:
+        if managed and selected_language not in BIOME_LANGUAGES:
+            raise ManagedSetupError(
+                "Managed readability is available for JavaScript and TypeScript."
+            )
         if max_complexity is not None and selected_language not in BIOME_LANGUAGES:
             raise ReadabilityError("--max-complexity requires --language javascript or typescript.")
         if selected_language in BIOME_LANGUAGES:
@@ -503,9 +522,14 @@ def readability(
                 raise ReadabilityError(
                     "JavaScript and TypeScript readability support --max-complexity."
                 )
-            sources = _sources(path)
+            sources = _sources(path, trusted_tools=managed)
+            tool = ManagedToolName.biome if managed else None
             findings = lint_biome(
-                sources, selected_language, max_complexity=max_complexity, utf16=utf16
+                sources,
+                selected_language,
+                max_complexity=max_complexity,
+                utf16=utf16,
+                executable_path=_managed_executable(sources, selected_language, tool),
             )
         elif language == ReadabilityLanguage.go:
             if max_parameters is None and max_function_lines is None and max_nesting is None:
@@ -534,6 +558,7 @@ def readability(
         BiomeError,
         CoordinateError,
         DiagnosticLimitError,
+        ManagedSetupError,
         ReadabilityError,
         SourceError,
     ) as exc:
