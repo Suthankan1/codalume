@@ -27,7 +27,12 @@ from codalume.external_formatter import (
     propose_external_format,
 )
 from codalume.go_readability import analyze_go
-from codalume.managed_setup import ManagedSetupError, prepare_tool, require_cached_tool
+from codalume.managed_setup import (
+    LOCAL_ONLY_TOOLS,
+    ManagedSetupError,
+    prepare_tool,
+    require_analysis_tool,
+)
 from codalume.policy import PolicyError, load_policy, parse_cli_plan
 from codalume.project_setup import (
     Operation,
@@ -172,7 +177,7 @@ IsolatedOption = Annotated[
     bool, typer.Option("--isolated", help="Ignore Ruff configuration files.")
 ]
 ManagedOption = Annotated[
-    bool, typer.Option("--managed", help="Use the verified tool cache without downloading.")
+    bool, typer.Option("--managed", help="Use an approved tool without downloading.")
 ]
 
 
@@ -180,6 +185,7 @@ class ManagedToolName(StrEnum):
     ruff = "ruff"
     google_java_format = "google-java-format"
     biome = "biome"
+    terraform = "terraform"
 
 
 _MANAGED_TOOLS = {
@@ -187,6 +193,7 @@ _MANAGED_TOOLS = {
     Language.java: ManagedToolName.google_java_format,
     Language.javascript: ManagedToolName.biome,
     Language.typescript: ManagedToolName.biome,
+    Language.terraform: ManagedToolName.terraform,
 }
 
 
@@ -277,7 +284,22 @@ def setup(
             raise SourceError("Use either --tool or --language.")
         if tool is not None:
             root = _setup_workspace(path)
-            if output == SetupOutput.text and (yes or offline or not interactive):
+            if tool.value in LOCAL_ONLY_TOOLS and output == SetupOutput.json_v1:
+                scope = (f"{tool.value}:setup",)
+                try:
+                    selection = prepare_tool(tool.value, root, offline=offline)
+                    readiness = ToolReadiness(
+                        tool.value, scope, "ready", f"Verified local version {selection.version}."
+                    )
+                except ManagedSetupError as error:
+                    readiness = ToolReadiness(
+                        tool.value, scope, "unsupported", str(error), "unsupported-platform"
+                    )
+                _report_setup("setup", [readiness], output)
+                return
+            if output == SetupOutput.text and (
+                yes or offline or not interactive or tool.value in LOCAL_ONLY_TOOLS
+            ):
                 selection = prepare_tool(tool.value, root, consent=yes, offline=offline)
                 typer.echo(f"{tool.value} {selection.version} ready.")
                 return
@@ -314,7 +336,7 @@ def _managed_executable(
 ) -> Path | None:
     if tool is None or not sources.files_for(language):
         return None
-    return require_cached_tool(tool.value, sources.repository or sources.root)
+    return require_analysis_tool(tool.value, sources.repository or sources.root)
 
 
 def _managed_format_tool(
@@ -324,9 +346,7 @@ def _managed_format_tool(
         return None
     tool = _MANAGED_TOOLS.get(language)
     if tool is None:
-        raise ManagedSetupError(
-            "--managed is currently available for Python, Java, JavaScript and TypeScript."
-        )
+        raise ManagedSetupError(f"--managed is unavailable for {language.value}.")
     if tool == ManagedToolName.biome and not isolated:
         raise ManagedSetupError("Managed Biome requires --isolated for checking and formatting.")
     return tool

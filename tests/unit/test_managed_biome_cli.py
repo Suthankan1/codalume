@@ -44,7 +44,7 @@ def test_managed_biome_requires_an_isolated_workspace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str
 ) -> None:
     unexpected = Mock(side_effect=AssertionError("tool resolved before isolation was checked"))
-    monkeypatch.setattr(cli, "require_cached_tool", unexpected)
+    monkeypatch.setattr(cli, "require_analysis_tool", unexpected)
     result = runner.invoke(cli.app, [command, str(tmp_path), "--managed", "--language=javascript"])
     assert result.exit_code == 2 and result.stdout == ""
     assert "requires --isolated" in result.stderr
@@ -58,7 +58,7 @@ def test_both_languages_select_the_same_biome_cache(
     resolve = Mock(return_value=cached)
     report = Mock(return_value=([], "No findings."))
     analyze = Mock(return_value=[])
-    monkeypatch.setattr(cli, "require_cached_tool", resolve)
+    monkeypatch.setattr(cli, "require_analysis_tool", resolve)
     monkeypatch.setattr(cli, "run_check", report)
     monkeypatch.setattr(cli, "lint_biome", analyze)
     (tmp_path / "module.js").write_bytes(b"export const count=1\n")

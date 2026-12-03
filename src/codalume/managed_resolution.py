@@ -1,9 +1,11 @@
 """Select compatible managed-mode tools without downloading or changing PATH."""
 
+import json
 import os
 import re
 import stat
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
@@ -24,6 +26,7 @@ _VERSION_REPORT = {
     "ruff": re.compile(rb"ruff ([0-9]+\.[0-9]+\.[0-9]+)"),
     "biome": re.compile(rb"Version: ([0-9]+\.[0-9]+\.[0-9]+)"),
     "google-java-format": re.compile(rb"google-java-format: Version ([0-9]+\.[0-9]+\.[0-9]+)"),
+    "terraform": re.compile(rb"([0-9]+\.[0-9]+\.[0-9]+)"),
 }
 _PROBE_ENV = frozenset({"SYSTEMROOT", "WINDIR"})
 
@@ -40,6 +43,17 @@ class _CandidateError(Exception):
     pass
 
 
+def _local_admin_group() -> int | None:
+    if sys.platform != "darwin":
+        return None
+    import grp
+
+    try:
+        return grp.getgrnam("admin").gr_gid
+    except KeyError:
+        return None
+
+
 def _local_candidate(path: Path, workspace: Path, root: Path) -> Path:
     if not path.is_absolute() or path.drive.startswith("\\\\") or ".." in path.parts:
         raise _CandidateError("Use an absolute local executable path.")
@@ -52,14 +66,17 @@ def _local_candidate(path: Path, workspace: Path, root: Path) -> Path:
         info = resolved.stat()
         if not stat.S_ISREG(info.st_mode) or not os.access(resolved, os.X_OK):
             raise _CandidateError("The selected file is not executable.")
-        _check_directories(resolved.parent, private_from=resolved)
+        admin_group = _local_admin_group()
+        _check_directories(resolved.parent, private_from=resolved, trusted_group=admin_group)
         if os.name == "nt":
             from codalume.windows_cache_security import verify_windows_cache_directory
 
             verify_windows_cache_directory(resolved.parent)
             verify_windows_cache_directory(resolved)
-        elif info.st_uid not in (0, os.geteuid()) or info.st_mode & 0o022:
-            raise _CandidateError("The executable can be modified by another account.")
+        else:
+            write_mask = 0o002 if info.st_gid == admin_group else 0o022
+            if info.st_uid not in (0, os.geteuid()) or info.st_mode & write_mask:
+                raise _CandidateError("The executable can be modified by another account.")
     except FileNotFoundError:
         raise _CandidateError("The executable was not found.") from None
     except (OSError, RuntimeError, ManagedCacheError):
@@ -73,9 +90,13 @@ def _version(path: Path, tool: str, root: Path) -> str:
         if temp_root.is_relative_to(root):
             raise _CandidateError("Choose a temporary directory outside the workspace.")
         env = {key: value for key, value in os.environ.items() if key.upper() in _PROBE_ENV}
+        arguments = ["--version"]
+        if tool == "terraform":
+            arguments = ["version", "-json"]
+            env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
         with TemporaryDirectory(prefix="codalume-probe-", dir=temp_root) as directory:
             result = run_tool(
-                [str(path), "--version"],
+                [str(path), *arguments],
                 cwd=Path(directory),
                 env=env,
                 timeout=3,
@@ -89,12 +110,26 @@ def _version(path: Path, tool: str, root: Path) -> str:
         if tool == "google-java-format"
         else (result.stdout, result.stderr)
     )
-    if result.returncode or unexpected or len(report) > 256:
+    limit = 4096 if tool == "terraform" else 256
+    if result.returncode or unexpected or len(report) > limit:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")
+    if tool == "terraform":
+        report = _terraform_version(report)
     match = _VERSION_REPORT[tool].fullmatch(report.strip())
     if match is None:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")
     return match[1].decode("ascii")
+
+
+def _terraform_version(report: bytes) -> bytes:
+    try:
+        value = json.loads(report)
+        version = value["terraform_version"]
+        if not isinstance(version, str) or value["provider_selections"] != {}:
+            raise ValueError
+        return version.encode("ascii")
+    except (KeyError, TypeError, ValueError, RecursionError):
+        raise _CandidateError("Terraform returned an unexpected version response.") from None
 
 
 def _compatible(path: Path, tool: str, expected: str, root: Path) -> str:
@@ -190,4 +225,6 @@ def resolve_managed_tool(
             reason = f"{error} "
             continue
         return ToolResolution(path, "path", version, f"{reason}Using a compatible PATH executable.")
+    if not record.artifacts and record.deferred_reason:
+        return ToolResolution(None, None, None, f"{reason}{record.deferred_reason}")
     return _cache_resolution(tool, record.version, root, cache, reason)

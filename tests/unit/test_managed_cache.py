@@ -8,9 +8,20 @@ import pytest
 from codalume.managed_cache import (
     ManagedCacheError,
     ManagedTarget,
+    _check_posix_directory,
     locate_managed_cache,
     managed_target,
 )
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_trusted_group_only_applies_to_ancestors() -> None:
+    ancestor = SimpleNamespace(st_uid=os.geteuid(), st_gid=80, st_mode=0o775)
+    _check_posix_directory(ancestor, private=False, trusted_group=80)
+    with pytest.raises(ManagedCacheError, match="trusted parent directories"):
+        _check_posix_directory(ancestor, private=False, trusted_group=81)
+    with pytest.raises(ManagedCacheError, match="private to this user"):
+        _check_posix_directory(ancestor, private=True, trusted_group=80)
 
 
 @pytest.mark.parametrize(
