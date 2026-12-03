@@ -1,0 +1,103 @@
+name: Python distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish an approved version tag through the protected PyPI environment
+        required: true
+        default: false
+        type: boolean
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/python-distribution.yml
+      - docs/release.md
+      - scripts/smoke_distributions.py
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Build and verify Python distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the exact source revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.15"
+          python-version: "3.11"
+          enable-cache: true
+      - name: Set up the Go formatter for installed-package smoke checks
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.0"
+          cache: false
+      - name: Require a matching release tag for publication
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          CODALUME_PUBLISH_REF: ${{ github.ref }}
+        run: |
+          uv run --locked python - <<'PY'
+          import os
+          from codalume import __version__
+          from packaging.version import Version
+
+          version = Version(__version__)
+          if version.epoch or version.is_devrelease or version.is_postrelease or version.local:
+              raise SystemExit("This package version is outside the release tag conventions.")
+          tag = f"v{version.base_version}"
+          if version.pre:
+              phase, number = version.pre
+              if phase != "a":
+                  raise SystemExit("Only stable and alpha release tag conventions are configured.")
+              tag += f"-alpha.{number}"
+          if os.environ["CODALUME_PUBLISH_REF"] != f"refs/tags/{tag}":
+              raise SystemExit(f"PyPI publication requires the matching release tag {tag}.")
+          PY
+      - name: Build and validate the distributions
+        run: |
+          uv sync --locked --all-groups
+          uv build
+          uvx --from twine==7.0.0 twine check --strict dist/*.whl dist/*.tar.gz
+          uv run --locked python scripts/smoke_distributions.py
+          (cd dist && sha256sum -- ./*.whl ./*.tar.gz > SHA256SUMS)
+      - name: Retain the verified files and checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-distributions
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish approved tag to PyPI
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download the verified files from this workflow run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: python-distributions
+          path: verified-distributions
+      - name: Check the verified file bytes before publication
+        working-directory: verified-distributions
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          mkdir ../dist
+          mv -- *.whl *.tar.gz ../dist/
+      - name: Publish with PyPI Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
