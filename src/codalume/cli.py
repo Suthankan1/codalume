@@ -33,6 +33,12 @@ from codalume.external_formatter import (
     propose_external_format,
 )
 from codalume.go_readability import analyze_go
+from codalume.improvements import (
+    ImprovementOperation,
+    apply_improvements,
+    propose_improvements,
+    review_token,
+)
 from codalume.managed_artifacts import ManagedArtifactError
 from codalume.managed_cache import ManagedCacheError, locate_managed_cache
 from codalume.managed_manifest import ManagedManifestError
@@ -53,7 +59,7 @@ from codalume.project_setup import (
 )
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, propose_changes
-from codalume.source_edit import apply_changes, supports_write, unified_patch
+from codalume.source_edit import SourceChange, apply_changes, supports_write, unified_patch
 from codalume.source_io import SourceError
 from codalume.terminal_menu import choose_actions, interactive_terminal
 
@@ -761,16 +767,7 @@ def _edit(
         raise typer.Exit(2) from exc
 
     if diff:
-        output = typer.get_binary_stream("stdout")
-        for change in changes:
-            for line in unified_patch(change):
-                if output.isatty():
-                    line = "".join(
-                        char if char.isprintable() or char in "\t\n" else "?"
-                        for char in line.decode("utf-8", errors="replace")
-                    ).encode("utf-8")
-                output.write(line)
-        output.flush()
+        _write_diff(changes)
     elif write:
         noun = "file" if len(changes) == 1 else "files"
         typer.echo(f"Updated {len(changes)} {noun}.")
@@ -782,6 +779,61 @@ def _edit(
 
     if changes and not write:
         raise typer.Exit(1)
+
+
+def _write_diff(changes: list[SourceChange]) -> None:
+    output = typer.get_binary_stream("stdout")
+    for change in changes:
+        for line in unified_patch(change):
+            if output.isatty():
+                line = "".join(
+                    char if char.isprintable() or char in "\t\n" else "?"
+                    for char in line.decode("utf-8", errors="replace")
+                ).encode("utf-8")
+            output.write(line)
+    output.flush()
+
+
+@app.command()
+def improve(
+    path: DirectoryArgument = Path("."),
+    file: Annotated[
+        Path | None, typer.Option("--file", help="Select one Python file inside the workspace.")
+    ] = None,
+    operation: Annotated[
+        ImprovementOperation, typer.Option(help="Select safe lint fixes, formatting, or both.")
+    ] = ImprovementOperation.both,
+    approval: Annotated[
+        str | None, typer.Option("--apply", help="Apply the reviewed change token from a preview.")
+    ] = None,
+) -> None:
+    """Preview or explicitly apply safe Python improvements with verified Ruff."""
+    try:
+        sources = _sources(path, trusted_tools=True, file=file)
+        if file is not None and not sources.python_files:
+            raise SourceError("The selected file must be Python.")
+        changes = propose_improvements(sources, operation)
+        if approval is None:
+            if changes:
+                _write_diff(changes)
+                typer.echo(f"Review token {review_token(sources, operation, changes)}", err=True)
+                raise typer.Exit(1)
+            typer.echo("No changes needed.")
+            return
+        apply_improvements(sources, operation, changes, approval)
+        noun = "file" if len(changes) == 1 else "files"
+        typer.echo(f"Updated {len(changes)} {noun}.")
+        tool = _managed_executable(sources, Language.python, ManagedToolName.ruff)
+        findings, _ = run_check(
+            sources, Language.python, isolated=True, lint_rules=False, executable_path=tool
+        )
+    except KeyboardInterrupt as error:
+        typer.echo("codalume: Improvement operation cancelled.", err=True)
+        raise typer.Exit(2) from error
+    except (DiagnosticLimitError, ManagedSetupError, RuffError, SourceError) as error:
+        typer.echo(f"codalume: {error}", err=True)
+        raise typer.Exit(2) from error
+    _report(findings, ReportFormat.text, sources, empty_message="No remaining lint findings.")
 
 
 @app.command("format")
