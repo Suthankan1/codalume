@@ -12,6 +12,7 @@ export interface CoreOptions {
   readonly maxBytes: number;
   readonly signal?: AbortSignal;
   readonly emptyPath?: boolean;
+  readonly input?: Buffer;
 }
 
 const allowedEnvironment = new Set([
@@ -48,7 +49,7 @@ export function invokeCore(
       cwd: workspacePath,
       env: environment(workspacePath, options.emptyPath ?? false),
       shell: false,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       windowsHide: true,
     });
     const stdout: Buffer[] = [];
@@ -85,8 +86,14 @@ export function invokeCore(
     const abort = () => stop(new CoreCancelled());
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted) abort();
-    child.stdout.on("data", (chunk: Buffer) => collect(stdout, chunk));
-    child.stderr.on("data", (chunk: Buffer) => collect(stderr, chunk));
+    if (options.input !== undefined) {
+      child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE") stop(error);
+      });
+      child.stdin?.end(options.input);
+    }
+    child.stdout?.on("data", (chunk: Buffer) => collect(stdout, chunk));
+    child.stderr?.on("data", (chunk: Buffer) => collect(stderr, chunk));
     child.once("error", (error) => { failure ??= error; });
     child.once("close", (code) => {
       options.signal?.removeEventListener("abort", abort);
