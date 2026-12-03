@@ -350,6 +350,8 @@ preview and supports text, JSON, and GitHub annotations.
 
 ### Format JavaScript or TypeScript
 
+Development builds also support [explicit managed Biome setup](docs/managed-biome.md).
+
 ```bash
 codalume format [PATH] --language javascript --diff
 codalume check [PATH] --language javascript --format json
