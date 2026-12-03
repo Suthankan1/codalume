@@ -19,6 +19,8 @@ product should hide incidental setup complexity without hiding trust decisions.
 
 Use the existing Python modular monolith. Editor (planned TypeScript extension),
 smart CLI, and CI share the core engine, not separate language-analysis stacks.
+The [VS Code architecture](vscode-architecture.md) maps editor actions to
+the core and defines how the extension handles workspace trust and results.
 
     editor / smart CLI / explicit CI
                  |
