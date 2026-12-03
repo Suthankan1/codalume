@@ -1,0 +1,43 @@
+name: Standalone prototype
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/standalone-prototype.yml
+      - scripts/probe_standalone.py
+      - scripts/standalone_entry.py
+      - docs/standalone-packaging.md
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/standalone-prototype.yml
+      - scripts/probe_standalone.py
+      - scripts/standalone_entry.py
+      - docs/standalone-packaging.md
+
+permissions:
+  contents: read
+
+jobs:
+  standalone:
+    name: Standalone CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.15"
+          python-version: "3.11"
+          enable-cache: true
+      - name: Build and smoke test the CLI bundle
+        run: uv run --no-project --python 3.11 python scripts/probe_standalone.py
