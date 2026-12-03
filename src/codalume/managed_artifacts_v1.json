@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "tools": {
+    "ruff": {
+      "version": "0.17.6",
+      "license": "MIT",
+      "runtime": "standalone",
+      "artifacts": {
+        "linux-x64": {
+          "name": "ruff-x86_64-unknown-linux-gnu.tar.gz",
+          "url": "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3",
+          "size": 10250218,
+          "format": "tar.gz"
+        },
+        "linux-arm64": {
+          "name": "ruff-aarch64-unknown-linux-gnu.tar.gz",
+          "url": "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "d4eea36ee6228f6c6bbcf0aea4ebf66fe0e595eedc6cffe628d7b8ba3623390f",
+          "size": 9747726,
+          "format": "tar.gz"
+        },
+        "macos-x64": {
+          "name": "ruff-x86_64-apple-darwin.tar.gz",
+          "url": "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-apple-darwin.tar.gz",
+          "sha256": "5e554db9c2663e1b84911446cab0a9fd4aa6d9a14dc751a4869d2f92209dcb70",
+          "size": 10124482,
+          "format": "tar.gz"
+        },
+        "macos-arm64": {
+          "name": "ruff-aarch64-apple-darwin.tar.gz",
+          "url": "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-aarch64-apple-darwin.tar.gz",
+          "sha256": "72a886253072cd1bb6a5978a33a5a7add848ee315a8b0f1589f164a11c26328d",
+          "size": 9496139,
+          "format": "tar.gz"
+        },
+        "windows-x64": {
+          "name": "ruff-x86_64-pc-windows-msvc.zip",
+          "url": "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-x86_64-pc-windows-msvc.zip",
+          "sha256": "00c5d5793d308e8575b16b7303527110dd49bd02d46db0a8668b0eefdca14c2e",
+          "size": 10307801,
+          "format": "zip"
+        },
+        "windows-arm64": {
+          "name": "ruff-aarch64-pc-windows-msvc.zip",
+          "url": "https://github.com/astral-sh/ruff/releases/download/0.17.6/ruff-aarch64-pc-windows-msvc.zip",
+          "sha256": "fdb5146498cd30b7af288c8becab610a30aa7d300d899927347f49e99766dd85",
+          "size": 9868375,
+          "format": "zip"
+        }
+      }
+    },
+    "biome": {
+      "version": "2.6.9",
+      "license": "MIT OR Apache-2.0",
+      "runtime": "standalone",
+      "artifacts": {
+        "linux-x64": {
+          "name": "biome-linux-x64",
+          "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.9/biome-linux-x64",
+          "sha256": "5409e32eb17b47e0d1d9bbf213b749eba1f9c35d8b18fbd2ee55971157918a57",
+          "size": 100221880,
+          "format": "raw"
+        },
+        "linux-arm64": {
+          "name": "biome-linux-arm64",
+          "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.9/biome-linux-arm64",
+          "sha256": "df2dc6a7c8c0d094512e96e03318154d7412d7b405bc34dcf09a4508357cfdee",
+          "size": 92146000,
+          "format": "raw"
+        },
+        "macos-x64": {
+          "name": "biome-darwin-x64",
+          "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.9/biome-darwin-x64",
+          "sha256": "3613b6c703fdbbdb6353a350f245de8910dd81cf5af292b7df39054ea003a739",
+          "size": 91098000,
+          "format": "raw"
+        },
+        "macos-arm64": {
+          "name": "biome-darwin-arm64",
+          "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.9/biome-darwin-arm64",
+          "sha256": "7c046458c6505ebb043f2e3402f17fbe185bf311e288ed51ed80cc38b102c6f5",
+          "size": 88233152,
+          "format": "raw"
+        },
+        "windows-x64": {
+          "name": "biome-win32-x64.exe",
+          "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.9/biome-win32-x64.exe",
+          "sha256": "12ecf4622bd324046a4e2f0f469fb7c79254d77280277082a187183fa591b48a",
+          "size": 120830464,
+          "format": "raw"
+        },
+        "windows-arm64": {
+          "name": "biome-win32-arm64.exe",
+          "url": "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%402.6.9/biome-win32-arm64.exe",
+          "sha256": "eb4dd23f78c449218ba0d014ec0220c2abb7992b40ef112306785c806a1c537e",
+          "size": 103008256,
+          "format": "raw"
+        }
+      }
+    },
+    "gofmt": {
+      "version": "1.26.0",
+      "license": "BSD-3-Clause",
+      "runtime": "go-sdk",
+      "artifacts": {},
+      "deferred_reason": "Use a compatible local Go toolchain."
+    },
+    "codalume-go-readability": {
+      "version": "0.1.0a3",
+      "license": "Apache-2.0",
+      "runtime": "go-source-build",
+      "artifacts": {},
+      "deferred_reason": "Build the helper from the matching Codalume source archive."
+    },
+    "google-java-format": {
+      "version": "2.0.0",
+      "license": "Apache-2.0",
+      "runtime": "native-or-jdk",
+      "artifacts": {},
+      "deferred_reason": "Qualify native and Java runtime options before adding managed artifacts."
+    },
+    "terraform": {
+      "version": "1.16.3",
+      "license": "BUSL-1.1",
+      "runtime": "standalone",
+      "artifacts": {},
+      "deferred_reason": "Managed distribution is deferred pending review of the pinned license and notices."
+    },
+    "csharpier": {
+      "version": "1.4.2",
+      "license": "MIT",
+      "runtime": "dotnet-tool",
+      "artifacts": {},
+      "deferred_reason": "Qualify a compatible SDK and runtime before adding managed artifacts."
+    }
+  }
+}
