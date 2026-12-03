@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
+from codalume.analysis_plan import plan_analysis
 from codalume.audit import audit_checks
 from codalume.biome import BiomeError, lint_biome
 from codalume.capabilities import CAPABILITIES, tool_availability
@@ -241,6 +242,56 @@ def _report_setup(
         _print_tool_plan(plan)
         if any(item.reason == "consent-required" for item in plan):
             typer.echo("Use --yes to authorize the listed downloads.", err=True)
+    if code:
+        raise typer.Exit(code)
+
+
+@app.command("analyze")
+def analyze_project(
+    path: Annotated[Path, typer.Argument(help="Workspace to plan.")] = Path("."),
+    plan_only: Annotated[bool, typer.Option("--plan", help="Show the analysis plan.")] = False,
+    use_policy: Annotated[
+        bool, typer.Option("--policy", help="Use the scoped .codalume.toml plan.")
+    ] = False,
+    languages: Annotated[
+        list[str] | None,
+        typer.Option("--language", help="Select a language. Repeat to add scopes."),
+    ] = None,
+    output: SetupFormatOption = SetupOutput.text,
+) -> None:
+    """Plan read-only analysis across available source scopes."""
+    if not plan_only:
+        typer.echo("codalume: Select --plan to inspect analysis readiness.", err=True)
+        raise typer.Exit(2)
+    sources = _sources(path, trusted_tools=True)
+    try:
+        steps = plan_analysis(sources, use_policy=use_policy, selectors=languages)
+    except PolicyError as error:
+        typer.echo(f"codalume: {error}", err=True)
+        raise typer.Exit(2) from error
+    plan = [step.readiness for step in steps]
+    code, envelope = tool_result("status", plan)
+    if output == SetupOutput.json_v1:
+        envelope["extensions"] = {
+            "plan": [
+                {
+                    "scope": step.readiness.scopes[0],
+                    "mode": step.check.mode.value,
+                    "tool": step.readiness.tool,
+                }
+                for step in steps
+                if step.check is not None
+            ]
+        }
+        typer.echo(json.dumps(envelope))
+    elif not steps:
+        typer.echo("No supported source scopes found.")
+    else:
+        for step in steps:
+            mode = f" ({step.check.mode.value})" if step.check is not None else ""
+            typer.echo(
+                f"{step.readiness.scopes[0]}{mode} {step.readiness.state}. {step.readiness.message}"
+            )
     if code:
         raise typer.Exit(code)
 

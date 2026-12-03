@@ -139,16 +139,27 @@ def _compatible(path: Path, tool: str, expected: str, root: Path) -> str:
     return version
 
 
-def trusted_git(workspace: Path) -> str | None:
-    """Choose Git outside the workspace for managed-mode discovery."""
-    filename = "git.exe" if os.name == "nt" else "git"
+def trusted_path_tool(tool: str, workspace: Path) -> Path | None:
+    """Find a trusted platform executable outside the workspace without probing it."""
+    filename = f"{tool}.exe" if os.name == "nt" else tool
     root = workspace.resolve()
     for entry in os.get_exec_path()[:128]:
         try:
-            return str(_local_candidate(Path(entry) / filename, workspace, root))
+            return _local_candidate(Path(entry) / filename, workspace, root)
         except _CandidateError:
             continue
     return None
+
+
+def trusted_git(workspace: Path) -> str | None:
+    """Choose Git outside the workspace for managed-mode discovery."""
+    path = trusted_path_tool("git", workspace)
+    return str(path) if path is not None else None
+
+
+def has_managed_version_probe(tool: str) -> bool:
+    """Return whether this tool has an approved managed compatibility probe."""
+    return tool in _VERSION_REPORT
 
 
 def _cache_resolution(
