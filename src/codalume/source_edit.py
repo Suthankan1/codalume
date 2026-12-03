@@ -134,7 +134,9 @@ def _replace(root: Path, change: SourceChange) -> None:
                     pass
 
 
-def apply_changes(root: Path, changes: list[SourceChange]) -> None:
+def apply_changes(
+    root: Path, changes: list[SourceChange], *, describe_cancellation: bool = False
+) -> None:
     if not supports_write():
         raise SourceError("Writing changes requires a platform with directory-descriptor support.")
     applied = 0
@@ -146,6 +148,14 @@ def apply_changes(root: Path, changes: list[SourceChange]) -> None:
         for active in changes:
             _replace(root, active)
             applied += 1
+    except KeyboardInterrupt as exc:
+        if not describe_cancellation:
+            raise
+        unit = "update" if applied == 1 else "updates"
+        raise SourceError(
+            f"Cancelled after confirming {applied} {unit}. "
+            "Preview the current files before retrying."
+        ) from exc
     except (OSError, SourceError) as exc:
         assert active is not None
         unit = "file" if applied == 1 else "files"
