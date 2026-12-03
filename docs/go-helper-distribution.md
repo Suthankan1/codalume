@@ -45,3 +45,23 @@ per-platform runtime testing, verification of checksums and provenance,
 and an additional distribution surface. Reconsider binaries when there
 is a maintained release process and a demonstrated installation need.
 Keep acquisition and updates explicit.
+
+## Prebuilt candidate verification
+
+```sh
+uv run --locked python scripts/build_go_helper.py --out-dir dist/go-helper-candidate --native-smoke
+```
+
+The candidate script reads the exact Git revision and builds the existing
+helper with Go 1.26.0, without module downloads or the user's Go environment
+configuration. The archive includes the native executable, its SHA-256,
+Codalume version, source revision, target, supported protocol versions,
+and license texts. The separate checksum covers the archive. The native
+smoke opens the produced archive and runs protocol versions 1, 2 and 3
+from the extracted binary.
+
+The [candidate CI workflow](../.github/workflows/go-helper-candidate.yml)
+checks Linux x64 and arm64, macOS arm64 and Windows x64. Its outputs are
+candidate evidence. Approved release assets and the corresponding public
+manifest entry are still required before the managed resolver can install
+an official helper.
