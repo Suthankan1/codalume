@@ -115,9 +115,11 @@ def _display(value: str) -> str:
     return value if value.isprintable() else json.dumps(value, ensure_ascii=True)
 
 
-def _sources(path: Path, *, trusted_tools: bool = False) -> SourceTree:
+def _sources(
+    path: Path, *, trusted_tools: bool = False, changed: bool = False, file: Path | None = None
+) -> SourceTree:
     try:
-        return discover(path, trusted_tools=trusted_tools)
+        return discover(path, trusted_tools=trusted_tools, changed=changed, file=file)
     except DiscoveryError as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
@@ -300,10 +302,16 @@ def analyze_project(
         bool,
         typer.Option("--explain", help="Explain rule intent and review options in text output."),
     ] = False,
+    changed: Annotated[
+        bool, typer.Option("--changed", help="Analyze changed files in the Git working tree.")
+    ] = False,
+    file: Annotated[
+        Path | None, typer.Option("--file", help="Analyze one file inside the selected workspace.")
+    ] = None,
 ) -> None:
     """Analyze discovered source scopes and report findings and coverage."""
     try:
-        sources = _sources(path, trusted_tools=True)
+        sources = _sources(path, trusted_tools=True, changed=changed, file=file)
         steps = plan_analysis(
             sources, use_policy=use_policy, selectors=languages, include_readability=True
         )

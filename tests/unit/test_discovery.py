@@ -96,6 +96,99 @@ def test_git_environment_does_not_redirect_discovery(tmp_path: Path, monkeypatch
     assert discover(tmp_path).python_files == (Path("local.py"),)
 
 
+def test_changed_scope_selects_current_files_inside_workspace(tmp_path: Path) -> None:
+    git(tmp_path, "init")
+    for name in ("staged", "working", "unchanged", "deleted", "renamed", "vendor/copy"):
+        write(tmp_path, f"app/{name}.py", "before\n")
+    write(tmp_path, "other/outside.py", "before\n")
+    write(tmp_path, ".gitignore", "ignored.py\n")
+    git(tmp_path, "add", ".")
+    git(
+        tmp_path,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=fixture@example.test",
+        "commit",
+        "-qm",
+        "baseline",
+    )
+
+    write(tmp_path, "app/staged.py", "after\n")
+    git(tmp_path, "add", "app/staged.py")
+    git(tmp_path, "mv", "app/renamed.py", "app/new name.py")
+    git(tmp_path, "rm", "app/deleted.py")
+    for name in ("app/working.py", "app/vendor/copy.py", "other/outside.py"):
+        write(tmp_path, name, "after\n")
+    unicode_file = write(tmp_path, "app/新 文件.py")
+    write(tmp_path, "app/ignored.py")
+    write(tmp_path, "app/unsupported.md")
+    index = tmp_path / ".git" / "index"
+    before = index.read_bytes()
+
+    result = discover(tmp_path / "app", changed=True)
+
+    assert index.read_bytes() == before
+    assert result.root == (tmp_path / "app").resolve()
+    assert result.repository == tmp_path.resolve()
+    assert result.files == tuple(
+        Path(name) for name in ("new name.py", "staged.py", "working.py", unicode_file.name)
+    )
+
+
+def test_changed_scope_on_unborn_branch_disables_executable_filters(tmp_path: Path) -> None:
+    git(tmp_path, "init")
+    write(tmp_path, ".gitattributes", "*.py filter=private\n")
+    write(tmp_path, "tracked.py", "one\n")
+    write(tmp_path, "untracked.py")
+    git(tmp_path, "add", ".gitattributes", "tracked.py")
+    git(tmp_path, "config", "filter.private.clean", "codalume-unavailable-filter-command")
+    git(tmp_path, "config", "filter.private.process", "codalume-unavailable-filter-command")
+    git(tmp_path, "config", "filter.private.required", "true")
+    write(tmp_path, "tracked.py", "two\n")
+
+    assert discover(tmp_path, changed=True).files == (Path("tracked.py"), Path("untracked.py"))
+
+
+def test_explicit_file_obeys_git_and_filesystem_exclusions(tmp_path: Path) -> None:
+    git(tmp_path, "init")
+    workspace = tmp_path / "app"
+    chosen = write(workspace, "src/[current].py")
+    write(workspace, ".gitignore", "ignored.py\n")
+    write(workspace, "ignored.py")
+    write(workspace, "vendor/cache.py")
+
+    assert discover(workspace, file=chosen.resolve()).files == (Path("src/[current].py"),)
+    with pytest.raises(DiscoveryError, match="excluded by Git"):
+        discover(workspace, file=Path("ignored.py"))
+    with pytest.raises(DiscoveryError, match="missing, excluded, or unsupported"):
+        discover(workspace, file=Path("vendor/cache.py"))
+    with pytest.raises(DiscoveryError, match="missing, excluded, or unsupported"):
+        discover(workspace, file=Path("../elsewhere.py"))
+
+    try:
+        (workspace / "linked").symlink_to(chosen.parent, target_is_directory=True)
+    except (NotImplementedError, OSError):
+        pytest.skip("symbolic links are unavailable")
+    with pytest.raises(DiscoveryError, match="missing, excluded, or unsupported"):
+        discover(workspace, file=Path("linked/[current].py"))
+
+
+def test_analyze_changed_requires_git_and_explicit_file_narrows_plan(tmp_path: Path) -> None:
+    write(tmp_path, "one.py")
+    write(tmp_path, "two.go")
+    args = ["analyze", str(tmp_path), "--plan"]
+    runner = CliRunner()
+
+    missing = runner.invoke(app, [*args, "--changed"])
+    assert missing.exit_code == 2 and missing.stdout == ""
+    assert "--changed requires a Git working tree" in missing.stderr
+    conflicting = runner.invoke(app, [*args, "--changed", "--file", "one.py"])
+    assert conflicting.exit_code == 2 and "Choose either --changed or --file" in conflicting.stderr
+    narrow = runner.invoke(app, [*args, "--file", "one.py"])
+    assert "python:readability" in narrow.stdout and "go:check" not in narrow.stdout
+
+
 @pytest.mark.parametrize("name", ["missing", "file.py"])
 def test_scan_reports_invalid_path_on_stderr(tmp_path: Path, name: str) -> None:
     write(tmp_path, "file.py")
