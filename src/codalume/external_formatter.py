@@ -71,19 +71,29 @@ class ExternalFormatError(Exception):
 
 
 def propose_external_format(
-    sources: SourceTree, language: Language, *, isolated: bool = False
+    sources: SourceTree,
+    language: Language,
+    *,
+    isolated: bool = False,
+    executable_path: Path | None = None,
 ) -> list[SourceChange]:
-    return list(_external_format_proposals(sources, language, isolated=isolated))
+    return list(
+        _external_format_proposals(
+            sources, language, isolated=isolated, executable_path=executable_path
+        )
+    )
 
 
 def _external_format_proposals(
-    sources: SourceTree, language: Language, *, isolated: bool
+    sources: SourceTree, language: Language, *, isolated: bool, executable_path: Path | None
 ) -> Generator[SourceChange, None, None]:
     name, *arguments = COMMANDS[language]
     files = sources.files_for(language)
     if not files:
         return
-    tool = executable(name)
+    if executable_path is not None and not executable_path.is_absolute():
+        raise ExternalFormatError(f"The selected {name} executable must have an absolute path.")
+    tool = str(executable_path) if executable_path is not None else executable(name)
     if tool is None:
         raise ExternalFormatError(f"{name} is required. Put its executable on PATH.")
     env = {
@@ -175,9 +185,17 @@ def _format_finding(change: SourceChange, language: Language) -> Diagnostic:
 
 
 def check_external_format(
-    sources: SourceTree, language: Language, *, isolated: bool = False
+    sources: SourceTree,
+    language: Language,
+    *,
+    isolated: bool = False,
+    executable_path: Path | None = None,
 ) -> list[Diagnostic]:
-    with closing(_external_format_proposals(sources, language, isolated=isolated)) as changes:
+    with closing(
+        _external_format_proposals(
+            sources, language, isolated=isolated, executable_path=executable_path
+        )
+    ) as changes:
         return sorted_diagnostics(_format_finding(change, language) for change in changes)
 
 

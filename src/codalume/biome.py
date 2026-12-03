@@ -112,12 +112,15 @@ def lint_biome(
     *,
     max_complexity: int | None = None,
     utf16: bool = False,
+    executable_path: Path | None = None,
 ) -> list[Diagnostic]:
     """Lint bounded snapshots with defaults or only the opt-in complexity rule."""
     files = sources.files_for(language)
     if not files:
         return []
-    tool = executable(BIOME_EXECUTABLE)
+    if executable_path is not None and not executable_path.is_absolute():
+        raise BiomeError("The selected Biome executable must have an absolute path.")
+    tool = str(executable_path) if executable_path is not None else executable(BIOME_EXECUTABLE)
     if tool is None:
         raise BiomeError(f"Biome {_LINT_VERSION} is required. Put its executable on PATH.")
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("BIOME_")}
