@@ -41,6 +41,9 @@ guarded writes, use **Codalume: Apply Reviewed Change** while the diff is
 active and confirm the selected file. Codalume checks that the source still
 matches the review, then refreshes diagnostics after a confirmed write.
 
+See [VS Code preview candidates](../../docs/vscode-candidate.md) for
+platform packages and installation verification.
+
 Build and test the TypeScript extension using Node.js 22 or newer.
 
 ```sh

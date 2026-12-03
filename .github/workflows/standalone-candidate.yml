@@ -7,11 +7,16 @@ on:
         description: Run live setup and offline reuse against the native verified bundle
         default: false
         type: boolean
+      editor:
+        description: Build and validate a platform-specific VSIX preview candidate
+        default: false
+        type: boolean
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/standalone-candidate.yml
       - scripts/build_standalone_candidate.py
+      - scripts/build_vscode_candidate.py
       - scripts/probe_standalone.py
       - scripts/standalone_entry.py
       - scripts/smoke_standalone_onboarding.py
@@ -21,6 +26,7 @@ on:
     paths:
       - .github/workflows/standalone-candidate.yml
       - scripts/build_standalone_candidate.py
+      - scripts/build_vscode_candidate.py
       - scripts/probe_standalone.py
       - scripts/standalone_entry.py
       - scripts/smoke_standalone_onboarding.py
@@ -76,5 +82,33 @@ jobs:
         with:
           name: standalone-${{ runner.os }}-${{ runner.arch }}
           path: dist/standalone-candidate/*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Set up locked VSIX build tools
+        if: github.event_name == 'workflow_dispatch' && inputs.editor
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Build, inspect, and exercise the VSIX lifecycle
+        if: github.event_name == 'workflow_dispatch' && inputs.editor
+        env:
+          CODALUME_CANDIDATE_REVISION: ${{ github.sha }}
+        shell: bash
+        run: |
+          npm --prefix editors/vscode ci --ignore-scripts
+          uv run --locked --python 3.11 python -m scripts.build_vscode_candidate \
+            dist/standalone-candidate/*.zip --source-revision "$CODALUME_CANDIDATE_REVISION" --out-dir dist/vsix
+          uv run --locked --python 3.11 python -m scripts.build_vscode_candidate \
+            dist/standalone-candidate/*.zip --source-revision "$CODALUME_CANDIDATE_REVISION" --out-dir dist/vsix-baseline --baseline
+          run=(node editors/vscode/test/vsix-smoke.cjs dist/vsix/*.vsix dist/vsix-baseline/*.vsix dist/vsix/editor-smoke.json)
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${run[@]}"; else "${run[@]}"; fi
+      - name: Retain the verified VSIX candidate and evidence
+        if: github.event_name == 'workflow_dispatch' && inputs.editor
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vscode-${{ runner.os }}-${{ runner.arch }}
+          path: dist/vsix/*
           if-no-files-found: error
           retention-days: 7
