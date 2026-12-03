@@ -1,0 +1,64 @@
+name: Standalone candidate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/standalone-candidate.yml
+      - scripts/build_standalone_candidate.py
+      - scripts/probe_standalone.py
+      - scripts/standalone_entry.py
+      - docs/standalone-candidate.md
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/standalone-candidate.yml
+      - scripts/build_standalone_candidate.py
+      - scripts/probe_standalone.py
+      - scripts/standalone_entry.py
+      - docs/standalone-candidate.md
+
+permissions:
+  contents: read
+
+jobs:
+  standalone:
+    name: Verified bundle (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    steps:
+      - name: Check out the exact candidate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up uv and CPython
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.15"
+          python-version: "3.11"
+          enable-cache: true
+      - name: Set up the pinned Go compiler for the cancellation fixture
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.0"
+          cache: false
+      - name: Build and verify the extracted standalone candidate
+        env:
+          CODALUME_CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          uv run --locked --python 3.11 python -m scripts.build_standalone_candidate \
+            --source-revision "$CODALUME_CANDIDATE_REVISION" --out-dir dist/standalone-candidate
+      - name: Retain the checked archive and checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: standalone-${{ runner.os }}-${{ runner.arch }}
+          path: dist/standalone-candidate/*
+          if-no-files-found: error
+          retention-days: 7
