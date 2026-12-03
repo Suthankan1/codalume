@@ -105,6 +105,31 @@ def test_verified_download_follows_only_approved_hosts_and_cleans_staging(
     assert all(row[1] == "GET" and row[3] == {"Accept-Encoding": "identity"} for row in requests)
 
 
+@pytest.mark.parametrize("extra", ["", "../LICENSE-Go.txt", "duplicate"])
+def test_go_helper_bundle_extracts_only_the_executable(tmp_path: Path, extra: str) -> None:
+    archive = tmp_path / "helper.zip"
+    binary = tmp_path / "extracted"
+    name = "codalume-go-readability"
+    with zipfile.ZipFile(archive, "w") as packed:
+        packed.writestr(name, _PAYLOAD)
+        packed.writestr("metadata.json", b"{}")
+        packed.writestr("LICENSE-Codalume.txt", b"fixture")
+        packed.writestr("LICENSE-Go.txt", b"fixture")
+        if extra == "duplicate":
+            with pytest.warns(UserWarning, match="Duplicate name"):
+                packed.writestr("LICENSE-Go.txt", b"duplicate")
+        elif extra:
+            packed.writestr(extra, b"unexpected")
+    if extra:
+        with pytest.raises(ManagedArtifactError, match="expected entries"):
+            managed_artifacts._extract_zip(archive, binary, name, helper_bundle=True)
+        assert not binary.exists()
+    else:
+        managed_artifacts._extract_zip(archive, binary, name, helper_bundle=True)
+        assert binary.read_bytes() == _PAYLOAD
+        assert set(tmp_path.iterdir()) == {archive, binary}
+
+
 @pytest.mark.parametrize(
     "location",
     [

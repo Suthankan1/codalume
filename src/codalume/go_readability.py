@@ -128,12 +128,19 @@ def analyze_go(
     max_function_lines: int | None = None,
     max_nesting: int | None = None,
     utf16: bool = False,
+    executable_path: Path | None = None,
 ) -> list[Diagnostic]:
     """Report declaration metrics using source snapshots and a trusted local helper."""
     files = sources.files_for(Language.go)
     if not files:
         return []
-    tool = executable(GO_READABILITY_EXECUTABLE)
+    if executable_path is not None and not executable_path.is_absolute():
+        raise ReadabilityError("The selected Go helper must have an absolute path.")
+    tool = (
+        str(executable_path)
+        if executable_path is not None
+        else executable(GO_READABILITY_EXECUTABLE)
+    )
     if tool is None:
         raise ReadabilityError(
             f"Put {GO_READABILITY_EXECUTABLE} on PATH. See the Go readability setup in the README."

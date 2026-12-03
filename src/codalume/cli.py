@@ -237,6 +237,7 @@ class ManagedToolName(StrEnum):
     terraform = "terraform"
     gofmt = "gofmt"
     csharpier = "csharpier"
+    go_readability = "codalume-go-readability"
 
 
 @cache_app.command("list")
@@ -907,9 +908,9 @@ def readability(
     selected_language = Language(language)
     utf16 = output == ReportFormat.json_v2
     try:
-        if managed and selected_language not in BIOME_LANGUAGES:
+        if managed and selected_language not in (*BIOME_LANGUAGES, Language.go):
             raise ManagedSetupError(
-                "Managed readability is available for JavaScript and TypeScript."
+                "Managed readability is available for Go, JavaScript and TypeScript."
             )
         if max_complexity is not None and selected_language not in BIOME_LANGUAGES:
             raise ReadabilityError("--max-complexity requires --language javascript or typescript.")
@@ -939,13 +940,15 @@ def readability(
                     "Go readability requires an explicit --max-parameters, "
                     "--max-function-lines, or --max-nesting."
                 )
-            sources = _sources(path)
+            sources = _sources(path, trusted_tools=managed)
+            tool = ManagedToolName.go_readability if managed else None
             findings = analyze_go(
                 sources,
                 max_parameters,
                 max_function_lines=max_function_lines,
                 max_nesting=max_nesting,
                 utf16=utf16,
+                executable_path=_managed_executable(sources, selected_language, tool),
             )
         else:
             sources = _sources(path)
