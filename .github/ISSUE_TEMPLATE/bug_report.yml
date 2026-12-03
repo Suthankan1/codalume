@@ -57,10 +57,12 @@ body:
       label: Environment
       description: Include relevant operating system, Python version, shell, and language/tool versions.
       placeholder: |
-        OS:
-        Python:
-        Shell:
-        Relevant formatter/linter:
+        OS and architecture:
+        Codalume installation method:
+        Python (if applicable):
+        Shell or editor and version:
+        Relevant formatter/linter and version:
+        Relevant native or isolated configuration:
     validations:
       required: false
   - type: textarea

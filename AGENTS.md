@@ -25,6 +25,13 @@ thresholds for function span, control-flow nesting, or parameter count.
 JavaScript and TypeScript readability use isolated Biome with an explicit
 `--max-complexity` threshold. `fix` offers safe Ruff fixes.
 
+The [zero-configuration roadmap](docs/roadmap.md) and [DX architecture
+proposal](docs/zero-configuration-dx.md) describe the next planned milestone,
+not current functionality. Preserve existing CLI behavior. Managed downloads
+must be explicitly approved, pinned and verified; do not execute untrusted
+workspace code or change global environments. Do not assume a roadmap issue
+is unblocked merely because it is open.
+
 Inspect the repository before relying on planned features, modules,
 integrations, or configuration options. Keep documentation aligned with
 implemented and tested behavior.

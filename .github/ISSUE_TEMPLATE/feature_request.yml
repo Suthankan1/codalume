@@ -7,7 +7,9 @@ body:
       value: |
         Thanks for suggesting an idea for Codalume. Please search existing issues and discussions first.
 
-        Codalume is in early development. Not every proposed capability is part of the current roadmap, and substantial design changes should be discussed before implementation.
+        Codalume is in early development. Review the [roadmap](https://github.com/Suthankan1/codalume/blob/main/docs/roadmap.md) for existing work. Not every proposed capability is part of the roadmap; substantial changes require maintainer agreement.
+
+        Do not report security vulnerabilities publicly. Follow [SECURITY.md](https://github.com/Suthankan1/codalume/blob/main/SECURITY.md).
   - type: textarea
     id: problem
     attributes:
@@ -42,6 +44,14 @@ body:
     attributes:
       label: Additional context
       description: Add examples, relevant links, language/tool details, or other context. Do not include private source code or secrets.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Proposed acceptance criteria and scope boundaries
+      description: Describe how the result could be tested, what should stay compatible, and what is explicitly out of scope.
+      placeholder: A user can...; existing commands still...; this does not include...
     validations:
       required: false
   - type: checkboxes

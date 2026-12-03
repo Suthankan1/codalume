@@ -118,6 +118,14 @@ Codalume is a Python modular monolith with a CLI-first interface. Its modules co
 
 The design evolves through small, tested increments.
 
+**Next milestone: zero-configuration developer experience (planned).** The
+existing CLI remains supported. The next work focuses on approved managed tool
+setup, automatic project analysis, standalone distribution, and a VS Code
+extension so developers do not have to learn multiple commands before their
+first analysis. These capabilities are not available in the current alpha.
+See the [roadmap and contribution entry points](docs/roadmap.md) and the
+[proposed architecture](docs/zero-configuration-dx.md).
+
 ## AI coding agent guidance
 
 Codalume is intended to be developed and used with different AI coding assistants without tying the project to one provider.
@@ -557,7 +565,7 @@ uv build
 
 ## Contributing
 
-Contributions, questions, bug reports, and thoughtful feature proposals are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change.
+Contributions, questions, bug reports, and thoughtful feature proposals are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change. Browse the [roadmap](docs/roadmap.md) for scoped issues, dependencies, and suggested experience levels, then comment on the issue before implementing it.
 
 All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a suspected security vulnerability, follow [SECURITY.md](SECURITY.md) and do not disclose it in a public issue.
 
