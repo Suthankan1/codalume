@@ -14,6 +14,9 @@ class Explanation:
     fix: str
 
 
+FORMAT_FINDINGS = frozenset({"GO001", "JAVA001", "JS001", "TS001", "TF001", "CS001"})
+
+
 _MANUAL = "Review manually. Codalume offers no automatic fix."
 _RULES = {
     "F401": Explanation(
@@ -65,6 +68,11 @@ _UNKNOWN = Explanation(
     "Look up the rule code in the tool's documentation and review the reported location.",
     "Safe fix availability is unknown.",
 )
+
+
+def known_rules() -> tuple[str, ...]:
+    """Return the codes that have dedicated offline explanations."""
+    return tuple(_RULES)
 
 
 def explain(finding: Diagnostic, *, formatting: bool) -> Explanation:

@@ -1,4 +1,5 @@
 import json
+import runpy
 from pathlib import Path
 
 import pytest
@@ -67,3 +68,10 @@ def test_rule_explanations_report_fix_limits(
 ) -> None:
     finding = Diagnostic(path, 1, 1, 1, 2, code, "Message.", "warning")
     assert expected in explain(finding, formatting=formatting).fix
+
+
+def test_editor_explanation_catalog_matches_cli_rules() -> None:
+    root = Path(__file__).resolve().parents[2]
+    generator = runpy.run_path(str(root / "scripts/export_vscode_explanations.py"))
+    catalog = root / "editors/vscode/src/explanations.generated.ts"
+    assert catalog.read_text(encoding="utf-8") == generator["editor_catalog"]()
