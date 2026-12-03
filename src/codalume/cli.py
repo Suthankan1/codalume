@@ -1,4 +1,5 @@
 import json
+from base64 import b64encode
 from collections import defaultdict
 from dataclasses import asdict
 from enum import StrEnum
@@ -804,14 +805,37 @@ def improve(
     approval: Annotated[
         str | None, typer.Option("--apply", help="Apply the reviewed change token from a preview.")
     ] = None,
+    output: Annotated[SetupOutput, typer.Option("--format", help="Improvement output format.")] = (
+        SetupOutput.text
+    ),
 ) -> None:
     """Preview or explicitly apply safe Python improvements with verified Ruff."""
     try:
+        if output == SetupOutput.json_v1 and file is None:
+            raise SourceError("Select one file with --file for machine-readable improvements.")
         sources = _sources(path, trusted_tools=True, file=file)
         if file is not None and not sources.python_files:
             raise SourceError("The selected file must be Python.")
         changes = propose_improvements(sources, operation)
         if approval is None:
+            if output == SetupOutput.json_v1:
+                report: dict[str, object] = {
+                    "schema_version": 1,
+                    "operation": operation.value,
+                    "guarded_writes": supports_write(),
+                    "state": "clean",
+                }
+                if changes:
+                    change = changes[0]
+                    report.update(
+                        state="preview",
+                        path=change.file.as_posix(),
+                        token=review_token(sources, operation, changes),
+                        before=b64encode(change.before.content).decode("ascii"),
+                        after=b64encode(change.after).decode("ascii"),
+                    )
+                typer.echo(json.dumps(report))
+                raise typer.Exit(int(bool(changes)))
             if changes:
                 _write_diff(changes)
                 typer.echo(f"Review token {review_token(sources, operation, changes)}", err=True)
@@ -819,6 +843,18 @@ def improve(
             typer.echo("No changes needed.")
             return
         apply_improvements(sources, operation, changes, approval)
+        if output == SetupOutput.json_v1:
+            typer.echo(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "operation": operation.value,
+                        "state": "applied",
+                        "path": changes[0].file.as_posix(),
+                    }
+                )
+            )
+            return
         noun = "file" if len(changes) == 1 else "files"
         typer.echo(f"Updated {len(changes)} {noun}.")
         tool = _managed_executable(sources, Language.python, ManagedToolName.ruff)

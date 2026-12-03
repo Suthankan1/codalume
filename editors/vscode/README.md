@@ -34,6 +34,13 @@ trusted workspace. Live analysis is off by default and uses the same local
 tools and exclusions as manual analysis. It groups rapid saves and updates
 just the saved file’s diagnostics.
 
+Save a supported Python file and run **Codalume: Preview Python
+Improvement** to compare the original and proposed changes in a read-only
+diff. Choose safe lint fixes, formatting, or both. On platforms with
+guarded writes, use **Codalume: Apply Reviewed Change** while the diff is
+active and confirm the selected file. Codalume checks that the source still
+matches the review, then refreshes diagnostics after a confirmed write.
+
 Build and test the TypeScript extension using Node.js 22 or newer.
 
 ```sh

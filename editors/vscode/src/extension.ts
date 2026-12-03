@@ -3,6 +3,7 @@ import { checkCore, CoreEnvironment, CoreStatus, resolveCore, runVersion } from 
 import { CoreCancelled, invokeCore } from "./process";
 import { registerDashboard } from "./dashboard";
 import { registerProjectAnalysis } from "./project-analysis";
+import { registerReview } from "./review";
 import { setupProject } from "./setup";
 
 function selectedFolder(): vscode.WorkspaceFolder | undefined {
@@ -29,6 +30,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const problems = vscode.languages.createDiagnosticCollection("codalume");
   const showAnalysis = registerDashboard(context, problems, selectedFolder);
   registerProjectAnalysis(context, output, (folder) => coreEnvironment(context, folder), selectedFolder, problems, showAnalysis);
+  registerReview(context, (folder) => coreEnvironment(context, folder));
   context.subscriptions.push(output, problems, new vscode.Disposable(() => {
     for (const task of activeSetup.values()) task.abort();
   }));

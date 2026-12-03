@@ -41,7 +41,7 @@
   },
   "scripts": {
     "compile": "tsc -p tsconfig.json",
-    "test": "npm run compile && node --test test/analysis.test.cjs test/core.test.cjs test/dashboard.test.cjs test/saved-analysis.test.cjs test/setup.test.cjs"
+    "test": "npm run compile && node --test test/analysis.test.cjs test/core.test.cjs test/dashboard.test.cjs test/review.test.cjs test/saved-analysis.test.cjs test/setup.test.cjs"
   },
   "devDependencies": {
     "@types/node": "22.19.0",
