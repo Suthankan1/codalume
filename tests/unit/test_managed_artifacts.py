@@ -68,7 +68,12 @@ def configure_manifest(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
         target: ManagedTarget = ManagedTarget.macos_arm64,
     ) -> None:
         artifact = ApprovedArtifact(
-            name, _URL, hashlib.sha256(body).hexdigest(), len(body), artifact_format
+            name,
+            _URL,
+            hashlib.sha256(body).hexdigest(),
+            len(body),
+            artifact_format,
+            hashlib.sha256(_PAYLOAD).hexdigest(),
         )
         tools = {"ruff": ManagedTool("0.17.6", "MIT", "standalone", {target: artifact}, None)}
         monkeypatch.setattr(managed_artifacts, "load_managed_manifest", lambda: tools)

@@ -22,5 +22,4 @@ members cause staging to fail.
 The executable becomes visible under its final name inside private staging
 only after all checks finish. Leaving the staging context removes partial or
 verified temporary files and keeps prior cache entries untouched. Publishing
-into the shared cache requires destination revalidation and locking and is
-tracked by [#141](https://github.com/Suthankan1/codalume/issues/141).
+into the shared cache uses the [cache transaction](managed-cache-transaction.md).

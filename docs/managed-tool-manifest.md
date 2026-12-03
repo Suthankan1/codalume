@@ -7,7 +7,8 @@ repository policies cannot supply replacement URLs or digests.
 Each tool has an exact release version, license expression, runtime
 description and mapping from platform IDs to approved artifacts. Each
 artifact has a name, HTTPS release asset URL, expected archive or raw
-format, SHA-256 digest and exact byte size. Omitted platform entries carry
+format, SHA-256 digest and exact byte size. The executable has a separate
+pinned SHA-256 for validation after extraction and on cache reuse. Omitted platform entries carry
 an explicit deferral reason in the tool record. Lookup and validation do
 not download, extract or execute anything.
 
