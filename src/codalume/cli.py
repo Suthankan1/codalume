@@ -189,6 +189,7 @@ class ManagedToolName(StrEnum):
     google_java_format = "google-java-format"
     biome = "biome"
     terraform = "terraform"
+    gofmt = "gofmt"
 
 
 _MANAGED_TOOLS = {
@@ -197,6 +198,7 @@ _MANAGED_TOOLS = {
     Language.javascript: ManagedToolName.biome,
     Language.typescript: ManagedToolName.biome,
     Language.terraform: ManagedToolName.terraform,
+    Language.go: ManagedToolName.gofmt,
 }
 
 

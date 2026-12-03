@@ -21,7 +21,7 @@ def test_packaged_manifest_covers_every_managed_target() -> None:
     assert all(
         not tool.artifacts and tool.deferred_reason
         for name, tool in tools.items()
-        if name not in {"ruff", "biome", "google-java-format"}
+        if name not in {"ruff", "biome", "google-java-format", "gofmt"}
     )
 
 
@@ -38,6 +38,18 @@ def test_java_manifest_only_approves_native_release_targets() -> None:
         asset.format == "raw" and asset.binary_sha256 == asset.sha256
         for asset in java.artifacts.values()
     )
+
+
+def test_go_manifest_pins_archive_and_executable_for_each_target() -> None:
+    gofmt = load_managed_manifest()["gofmt"]
+    assert gofmt.version == "1.26.0"
+    assert set(gofmt.artifacts) == set(ManagedTarget)
+    for target, artifact in gofmt.artifacts.items():
+        assert artifact.sha256 != artifact.binary_sha256
+        assert artifact.url.startswith("https://go.dev/dl/go1.26.0.")
+        assert artifact.format == (
+            "go-sdk-zip" if target.startswith("windows") else "go-sdk-tar.gz"
+        )
 
 
 def test_manifest_does_not_read_repository_configuration(

@@ -127,7 +127,7 @@ def test_status_and_machine_setup_never_prompt_even_on_an_interactive_terminal(
     setup_workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (setup_workspace / "example.py").write_text("pass\n", encoding="utf-8")
-    (setup_workspace / "example.go").write_text("package demo\n", encoding="utf-8")
+    (setup_workspace / "example.tf").write_text('value = "test"\n', encoding="utf-8")
     monkeypatch.setattr(
         cli.typer, "get_text_stream", lambda _: SimpleNamespace(isatty=lambda: True)
     )
@@ -142,7 +142,7 @@ def test_status_and_machine_setup_never_prompt_even_on_an_interactive_terminal(
         coverage = json.loads(result.stdout)["result"]["coverage"]
         assert [(row["id"], row["reason"]) for row in coverage] == [
             ("python:check", expected),
-            ("go:check", "unsupported-platform"),
+            ("terraform:check", "unsupported-platform"),
         ]
     prompt.assert_not_called()
     download.assert_not_called()

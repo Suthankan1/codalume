@@ -138,13 +138,14 @@ def apply_project_setup(
                     replace(item, state="failed", reason="tool-failed", message=str(error))
                 )
             else:
+                origin = "cached" if selection.provenance == "managed" else "local"
                 result.append(
                     replace(
                         item,
                         state="ready",
                         reason=None,
                         download_bytes=None,
-                        message=f"Verified cached version {selection.version}.",
+                        message=f"Verified {origin} version {selection.version}.",
                     )
                 )
     return result, cancelled

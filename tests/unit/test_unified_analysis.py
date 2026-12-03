@@ -130,8 +130,10 @@ def test_seven_language_analysis_matches_explicit_audit(tmp_path: Path) -> None:
         pytest.skip(f"Seven-language execution requires {', '.join(missing)}.")
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    private_tools = tmp_path / "tools"
-    private_tools.mkdir(mode=0o700)
+    private_tools = tmp_path / "go-sdk" / "bin"
+    private_tools.mkdir(mode=0o700, parents=True)
+    # Go uses pkg/tool to recognize a relocated SDK before inspecting gofmt.
+    (private_tools.parent / "pkg" / "tool").mkdir(parents=True)
     # Hosted SDK caches can have shared writable ancestors. Run the same pinned tools
     # from a private fixture directory so this tests a valid trusted installation.
     for name in ("gofmt", "go"):
