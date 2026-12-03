@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from codalume import managed_cache
 from codalume.managed_cache import (
     ManagedCacheError,
     ManagedTarget,
@@ -37,6 +38,21 @@ def test_trusted_group_only_applies_to_ancestors() -> None:
 )
 def test_platform_aliases(system: str, machine: str, expected: ManagedTarget) -> None:
     assert managed_target(system=system, machine=machine) is expected
+
+
+@pytest.mark.parametrize(
+    ("platform_tag", "expected"),
+    [("win-amd64", ManagedTarget.windows_x64), ("win-arm64", ManagedTarget.windows_arm64)],
+)
+def test_windows_target_uses_the_interpreter_build_with_no_machine_environment(
+    platform_tag: str, expected: ManagedTarget, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(managed_cache, "os", SimpleNamespace(name="nt"))
+    monkeypatch.setattr(
+        managed_cache, "sysconfig", SimpleNamespace(get_platform=lambda: platform_tag)
+    )
+    monkeypatch.setattr(managed_cache, "platform", SimpleNamespace(machine=lambda: ""))
+    assert managed_target(system="Windows") is expected
 
 
 @pytest.mark.parametrize(("system", "machine"), [("FreeBSD", "amd64"), ("Linux", "riscv64")])

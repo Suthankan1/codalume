@@ -106,11 +106,16 @@ def run(archive: Path, revision: str, *, keep_evidence: Path | None) -> None:
             raise RuntimeError("A fresh cache has unexpected availability.")
         scopes = [f"--language={language}" for language in _LANGUAGES]
         consent, _ = invoke("setup", *scopes, _FORMAT, expected=2)
+        consent_states = {
+            item["id"]: (item["state"], item.get("reason"), item["message"])
+            for item in consent["result"]["coverage"]
+        }
         if cache.directory.exists() or any(
-            item.get("reason") != "consent-required" for item in consent["result"]["coverage"]
+            reason != "consent-required" for _, reason, _ in consent_states.values()
         ):
             raise RuntimeError(
-                "Unapproved setup created a cache or reported the wrong consent status."
+                f"Unexpected unapproved setup state (cache created: {cache.directory.exists()}): "
+                f"{consent_states!r}"
             )
         ready, setup_seconds = invoke("setup", *scopes, "--yes", _FORMAT)
         _, helper_seconds = invoke("setup", "--tool", _HELPER, "--yes", _FORMAT)
