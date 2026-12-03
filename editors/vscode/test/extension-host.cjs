@@ -13,12 +13,15 @@ exports.run = async function () {
   process.env.PATH = "";
   try {
     const status = await vscode.commands.executeCommand("codalume.status");
+    const expectedSetup = process.env.CODALUME_VSCODE_TEST_SETUP;
+    const setup = expectedSetup && await vscode.commands.executeCommand("codalume.setup", "offline");
     if (process.env.CODALUME_VSCODE_TEST_EVIDENCE) {
       await fs.writeFile(process.env.CODALUME_VSCODE_TEST_EVIDENCE, JSON.stringify({
-        editorVersion: vscode.version, status,
+        editorVersion: vscode.version, status, setup,
       }));
     }
     assert.equal(status.state, expected, status.message);
+    if (expectedSetup) assert.equal(setup.state, expectedSetup);
     if (expected === "ready") assert.match(status.version, /^\d+\.\d+\.\d+/);
   } finally {
     if (priorPath === undefined) delete process.env.PATH;

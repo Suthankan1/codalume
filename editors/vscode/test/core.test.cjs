@@ -89,5 +89,5 @@ test("the version subprocess timeout stops a stalled launcher", { skip: process.
   const env = await context(t);
   const stalled = path.join(env.extensionPath, "stalled launcher");
   await fs.writeFile(stalled, "#!/bin/sh\nexec /bin/sleep 30\n", { mode: 0o700 });
-  await assert.rejects(runVersion(stalled, env.workspacePath, 60), /did not start in time/);
+  await assert.rejects(runVersion(stalled, env.workspacePath, 60), /did not finish in time/);
 });
