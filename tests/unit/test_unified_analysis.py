@@ -138,8 +138,13 @@ def test_seven_language_analysis_matches_explicit_audit(tmp_path: Path) -> None:
         ],
     )
     result = runner.invoke(app, ["analyze", str(tmp_path), "--format=json-v1"])
-    assert result.exit_code == audit.exit_code == 1, (result.output, audit.output)
     envelope = json.loads(result.stdout)
+    unavailable = [
+        (item["id"], item["message"])
+        for item in envelope["result"]["coverage"]
+        if item["state"] != "analyzed"
+    ]
+    assert result.exit_code == audit.exit_code == 1, (unavailable, audit.stderr)
     _schema().validate(envelope)
     assert envelope["result"]["outcome"] == "completed"
     assert envelope["result"]["diagnostics"] == json.loads(audit.stdout)
