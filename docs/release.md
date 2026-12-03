@@ -12,6 +12,19 @@ Get-FileHash -Algorithm SHA256 -Path .\codalume_cli-0.1.0a3-py3-none-any.whl, .\
 Get-Content .\SHA256SUMS
 ```
 
+After verifying the saved wheel, run these commands in its directory. The
+first installs Alpha 3 and the second shows the installed version.
+
+```sh
+uv tool install ./codalume_cli-0.1.0a3-py3-none-any.whl
+codalume --version
+```
+
+To switch versions, verify the replacement wheel with its own release
+checksum, then run `uv tool install --force` with that wheel's path.
+Remove the Python CLI with `uv tool uninstall codalume-cli`. Optional native
+tools installed separately keep their own installation and removal instructions.
+
 Build from a clean checkout of the intended tag revision. Include the
 full commit SHA, the Actions run for that SHA, and both archive checksums.
 
@@ -90,13 +103,33 @@ The `0.1.0a2` archives were used for local verification.
 
 ## Future PyPI distribution
 
-GitHub Releases hosts the public alpha. For a future PyPI release, confirm
-ownership of `codalume-cli` or set up a pending publisher if PyPI accepts
-the name. Use a dedicated GitHub Actions publication workflow and protected
-environment with PyPI Trusted Publishing. Publish the same verified tag's
-artifacts through short-lived OIDC credentials after approval. Keep release
-build and test jobs separate from the publication job.
-[PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
+GitHub Releases hosts the public Python alpha. The
+[Python distribution workflow](../.github/workflows/python-distribution.yml)
+defaults to a dry run that builds both archives, validates PyPI metadata,
+installs each archive in a fresh environment, and retains the files and
+checksums. The separate publication job requires an explicit request for
+the matching release tag. It checks the candidate digests again and uses a
+short-lived PyPI identity without a stored publishing token.
+
+Before any PyPI run, confirm ownership of `codalume-cli` or set up a pending
+publisher if PyPI accepts the name. Match the repository, workflow filename,
+and protected `pypi` environment in the publisher configuration. Have a
+maintainer authorize the release and approve that environment before the job
+can publish. [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/)
+
+## Homebrew and WinGet preparation
+
+Public installation currently uses the verified GitHub wheel. A Homebrew
+formula would need the source release, fixed digest, dependency list, and
+formula test. Distribution of an upstream macOS binary would instead need
+a signed and notarized archive and a maintained cask or project tap.
+[Homebrew Formula Cookbook](https://docs.brew.sh/Formula-Cookbook)
+
+WinGet submission would need a maintained package identifier, an approved
+Windows archive or installer, its SHA-256 digest, and install and uninstall
+verification. Use the [standalone candidate checks](standalone-candidate.md)
+before preparing a submission. Package registration and ownership decisions
+belong to the maintainers. [Windows Package Manager submission](https://learn.microsoft.com/en-us/windows/package-manager/package/)
 
 ## Pinned public repository smoke checks
 
