@@ -10,6 +10,7 @@ from codalume.discovery import Language, SourceTree, language_of
 from codalume.managed_cache import ManagedCache, ManagedCacheError
 from codalume.managed_install import InstalledArtifactError, installed_managed_tool
 from codalume.managed_manifest import ManagedManifestError, ManagedTool, load_managed_manifest
+from codalume.managed_resolution import trusted_path_tool
 from codalume.managed_setup import ManagedSetupError, _project_cache, prepare_tool
 
 Readiness = Literal["ready", "analyzed", "missing", "unsupported", "failed", "skipped"]
@@ -46,8 +47,20 @@ def project_tool_groups(
 
 
 def _inspect_tool(
-    tool: str, scopes: tuple[str, ...], cache: ManagedCache, record: ManagedTool | None
+    workspace: Path,
+    tool: str,
+    scopes: tuple[str, ...],
+    cache: ManagedCache,
+    record: ManagedTool | None,
 ) -> ToolReadiness:
+    if tool == "csharpier" and record is not None:
+        found = trusted_path_tool(tool, workspace) is not None
+        message = (
+            "Verify the local executable and runtime with codalume setup --tool csharpier."
+            if found
+            else f"CSharpier {record.version} and its registered .NET runtime are required."
+        )
+        return ToolReadiness(tool, scopes, "missing", message, "tool-missing")
     artifact = record.artifacts.get(cache.target) if record is not None else None
     if artifact is None or record is None:
         note = record.deferred_reason if record is not None else None
@@ -100,7 +113,8 @@ def inspect_project_tools(
             for tool, scopes in groups.items()
         ]
     return [
-        _inspect_tool(tool, scopes, cache, manifest.get(tool)) for tool, scopes in groups.items()
+        _inspect_tool(workspace, tool, scopes, cache, manifest.get(tool))
+        for tool, scopes in groups.items()
     ]
 
 
@@ -115,19 +129,20 @@ def apply_project_setup(
     """Prepare authorized scopes while preserving results for completed scopes on cancellation."""
     result = []
     for item in plan:
-        if item.download_bytes is None:
+        local_probe = item.tool == "csharpier"
+        if item.download_bytes is None and not local_probe:
             result.append(item)
         elif cancelled:
             result.append(
                 replace(item, state="skipped", reason="cancelled", message="Setup cancelled.")
             )
-        elif offline or not consent:
+        elif not local_probe and (offline or not consent):
             reason = "offline" if offline else "consent-required"
             updated = replace(item, reason=reason) if item.state == "missing" else item
             result.append(updated)
         else:
             try:
-                selection = prepare_tool(item.tool, workspace, consent=True)
+                selection = prepare_tool(item.tool, workspace, consent=not local_probe)
             except KeyboardInterrupt:
                 cancelled = True
                 result.append(

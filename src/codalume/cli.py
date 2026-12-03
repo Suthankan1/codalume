@@ -224,6 +224,7 @@ class ManagedToolName(StrEnum):
     biome = "biome"
     terraform = "terraform"
     gofmt = "gofmt"
+    csharpier = "csharpier"
 
 
 _MANAGED_TOOLS = {
@@ -233,6 +234,7 @@ _MANAGED_TOOLS = {
     Language.typescript: ManagedToolName.biome,
     Language.terraform: ManagedToolName.terraform,
     Language.go: ManagedToolName.gofmt,
+    Language.csharp: ManagedToolName.csharpier,
 }
 
 

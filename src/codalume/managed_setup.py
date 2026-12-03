@@ -13,7 +13,7 @@ class ManagedSetupError(Exception):
     """The requested managed tool is unavailable or cannot safely be prepared."""
 
 
-LOCAL_ONLY_TOOLS = frozenset({"terraform"})
+LOCAL_ONLY_TOOLS = frozenset({"terraform", "csharpier"})
 
 
 def _project_cache(workspace: Path) -> ManagedCache:

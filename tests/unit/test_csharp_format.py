@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -122,6 +124,28 @@ def test_csharp_check_reports_cs_csx_and_preserves_native_exclusions(tmp_path, m
     assert clean.exit_code == 0, clean.stderr
     assert json.loads(clean.stdout) == {"schema_version": 1, "diagnostics": []}
     assert {file: file.read_bytes() for file in before} == before
+
+
+@requires_csharpier
+def test_pinned_csharpier_managed_check_matches_native_output(tmp_path: Path) -> None:
+    binary = executable("csharpier")
+    assert binary is not None
+    env = {
+        key: value for key, value in os.environ.items() if key.upper() in {"SYSTEMROOT", "WINDIR"}
+    }
+    version = subprocess.run(
+        [binary, "--version"], cwd=tmp_path, env=env, capture_output=True, timeout=10
+    )
+    if version.returncode or version.stdout.strip() != b"1.4.2":
+        pytest.skip("CSharpier 1.4.2 and its registered .NET runtime are required")
+    (tmp_path / "Demo.cs").write_bytes(b"class Demo{public int X=1;}\n")
+    (tmp_path / "sample script.csx").write_bytes(b"int value=1;\n")
+    args = ["check", str(tmp_path), "--language=csharp", "--format=json-v2"]
+    native = runner.invoke(app, args)
+    managed = runner.invoke(app, [*args, "--managed"])
+
+    assert managed.exit_code == native.exit_code == 1, managed.stderr
+    assert managed.stdout == native.stdout
 
 
 @requires_csharpier

@@ -104,6 +104,13 @@ def _external_format_proposals(
     if name == "terraform":
         env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
     if name == "csharpier":
+        if executable_path is not None:
+            # Use the same registered runtime as the managed version probe.
+            env = {
+                key: value
+                for key, value in env.items()
+                if not key.upper().startswith(("DOTNET_", "CORECLR_", "COMPLUS_", "COR_"))
+            }
         env.update(DOTNET_CLI_TELEMETRY_OPTOUT="1")
     try:
         workspace = (
