@@ -2,6 +2,11 @@ name: Standalone candidate
 
 on:
   workflow_dispatch:
+    inputs:
+      onboarding:
+        description: Run live setup and offline reuse against the native verified bundle
+        default: false
+        type: boolean
   pull_request:
     branches: [main]
     paths:
@@ -9,6 +14,7 @@ on:
       - scripts/build_standalone_candidate.py
       - scripts/probe_standalone.py
       - scripts/standalone_entry.py
+      - scripts/smoke_standalone_onboarding.py
       - docs/standalone-candidate.md
   push:
     branches: [main]
@@ -17,6 +23,7 @@ on:
       - scripts/build_standalone_candidate.py
       - scripts/probe_standalone.py
       - scripts/standalone_entry.py
+      - scripts/smoke_standalone_onboarding.py
       - docs/standalone-candidate.md
 
 permissions:
@@ -26,7 +33,7 @@ jobs:
   standalone:
     name: Verified bundle (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +62,15 @@ jobs:
         run: |
           uv run --locked --python 3.11 python -m scripts.build_standalone_candidate \
             --source-revision "$CODALUME_CANDIDATE_REVISION" --out-dir dist/standalone-candidate
+      - name: Qualify standalone first setup and offline reuse
+        if: github.event_name == 'workflow_dispatch' && inputs.onboarding
+        env:
+          CODALUME_CANDIDATE_REVISION: ${{ github.sha }}
+        shell: bash
+        run: |
+          uv run --locked --python 3.11 python -m scripts.smoke_standalone_onboarding \
+            dist/standalone-candidate/*.zip --source-revision "$CODALUME_CANDIDATE_REVISION" \
+            --evidence dist/standalone-candidate/onboarding.json
       - name: Retain the checked archive and checksum
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

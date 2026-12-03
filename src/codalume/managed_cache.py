@@ -4,6 +4,7 @@ import os
 import platform
 import re
 import stat
+import sysconfig
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -34,7 +35,12 @@ _VERSION = re.compile(r"[0-9][a-z0-9.+-]{0,62}[a-z0-9]|[0-9]")
 def managed_target(*, system: str | None = None, machine: str | None = None) -> ManagedTarget:
     """Normalize the native OS and architecture for managed artifact lookup."""
     system = platform.system() if system is None else system
-    machine = platform.machine() if machine is None else machine
+    if machine is None:
+        if os.name == "nt" and system.lower() == "windows":
+            # The CPython build tag is available even with a minimal child environment.
+            machine = sysconfig.get_platform().removeprefix("win-")
+        else:
+            machine = platform.machine()
     os_id = _SYSTEMS.get(system.lower())
     architecture = _ARCHITECTURES.get(machine.lower())
     if os_id is None or architecture is None:
