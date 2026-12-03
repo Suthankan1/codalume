@@ -32,6 +32,14 @@ def require_ruff() -> str:
     return tool
 
 
+def _ruff_path(executable_path: Path | None) -> str:
+    if executable_path is None:
+        return require_ruff()
+    if not executable_path.is_absolute():
+        raise RuffError("The selected Ruff executable must have an absolute path.")
+    return str(executable_path)
+
+
 def _run(
     tool: str, root: Path, file: Path, *arguments: str, content: bytes | None = None
 ) -> subprocess.CompletedProcess[bytes]:
@@ -87,12 +95,16 @@ def _verify_fix_safety(tool: str, root: Path, file: Path) -> None:
 
 
 def propose_changes(
-    sources: SourceTree, *, lint_fixes: bool, isolated: bool = False
+    sources: SourceTree,
+    *,
+    lint_fixes: bool,
+    isolated: bool = False,
+    executable_path: Path | None = None,
 ) -> list[SourceChange]:
     files = sources.python_files
     if not files:
         return []
-    tool = require_ruff()
+    tool = _ruff_path(executable_path)
     proposals = EditProposals()
     config = ("--isolated",) if isolated else ()
     for file in files:
@@ -150,11 +162,13 @@ def _normalize(file: Path, output: bytes, status: int) -> Iterator[Diagnostic]:
         raise RuffError(f"Ruff returned invalid JSON diagnostics for {file.as_posix()!r}.") from exc
 
 
-def _lint(sources: SourceTree, *, isolated: bool, utf16: bool) -> Generator[Diagnostic, None, None]:
+def _lint(
+    sources: SourceTree, *, isolated: bool, utf16: bool, executable_path: Path | None
+) -> Generator[Diagnostic, None, None]:
     python_files = sources.python_files
     if not python_files:
         return
-    tool = require_ruff()
+    tool = _ruff_path(executable_path)
     config = ("--isolated",) if isolated else ()
 
     def check(file: Path) -> Iterator[Diagnostic]:
@@ -200,6 +214,14 @@ def _lint(sources: SourceTree, *, isolated: bool, utf16: bool) -> Generator[Diag
                 future.cancel()
 
 
-def lint(sources: SourceTree, *, isolated: bool = False, utf16: bool = False) -> list[Diagnostic]:
-    with closing(_lint(sources, isolated=isolated, utf16=utf16)) as findings:
+def lint(
+    sources: SourceTree,
+    *,
+    isolated: bool = False,
+    utf16: bool = False,
+    executable_path: Path | None = None,
+) -> list[Diagnostic]:
+    with closing(
+        _lint(sources, isolated=isolated, utf16=utf16, executable_path=executable_path)
+    ) as findings:
         return sorted_diagnostics(findings)
