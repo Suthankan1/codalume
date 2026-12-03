@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from codalume.discovery import Language, SourceTree
+from codalume.discovery import Language, SourceTree, language_of
 from codalume.external_formatter import BIOME_LANGUAGES
 from codalume.source_io import SourceError, read_source
 
@@ -80,6 +80,40 @@ def parse_cli_plan(specs: Sequence[str]) -> tuple[PlannedCheck, ...]:
     plan = tuple(checks)
     validate_plan(plan)
     return plan
+
+
+def default_plan(
+    sources: SourceTree, *, selected: set[Language] | None = None
+) -> tuple[PlannedCheck, ...]:
+    """Select default check modes for the supported files in the requested scope."""
+    observed = {language_of(path) for path in sources.files}
+    languages = [
+        language.value
+        for language in Language
+        if language in observed and (selected is None or language in selected)
+    ]
+    return parse_cli_plan(languages) if languages else ()
+
+
+def preview_policy(sources: SourceTree) -> str:
+    """Render a new shared policy without modifying the workspace."""
+    if sources.repository is not None and sources.root != sources.repository:
+        raise PolicyError("Select the Git repository root to preview a shared policy.")
+    try:
+        (sources.root / _POLICY_PATH).lstat()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        raise PolicyError("Could not inspect the existing policy path.") from exc
+    else:
+        raise PolicyError("A .codalume.toml already exists. Load it with analyze --policy.")
+    plan = default_plan(sources)
+    if not plan:
+        raise PolicyError("No supported source files found for a shared policy.")
+    lines = ["version = 1"]
+    for check in plan:
+        lines.extend(("", "[[checks]]", f'language = "{check.language}"', f'mode = "{check.mode}"'))
+    return "\n".join(lines) + "\n"
 
 
 def load_policy(sources: SourceTree) -> tuple[PlannedCheck, ...]:

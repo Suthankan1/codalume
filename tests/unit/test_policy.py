@@ -1,13 +1,45 @@
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
+from codalume.cli import app
 from codalume.discovery import Language, SourceTree
-from codalume.policy import CheckMode, PlannedCheck, PolicyError, load_policy
+from codalume.policy import CheckMode, PlannedCheck, PolicyError, load_policy, preview_policy
 
 _POLICY = ".codalume.toml"
 _FIXTURES = Path(__file__).resolve().parents[2] / "docs" / "examples"
 _GO_PLAN = b'version = 1\n[[checks]]\nlanguage = "go"\n'
+
+
+def test_policy_cli_previews_a_valid_default_plan_without_writing(tmp_path: Path) -> None:
+    files = (Path("a.py"), Path("b.go"), Path("c.ts"))
+    for path in files:
+        (tmp_path / path).touch()
+    runner = CliRunner()
+    result = runner.invoke(app, ["policy", str(tmp_path)])
+
+    assert result.exit_code == 0 and result.stderr == ""
+    assert set(tmp_path.iterdir()) == {tmp_path / path for path in files}
+    policy = tmp_path / _POLICY
+    policy.write_text(result.stdout, encoding="utf-8")
+    assert load_policy(SourceTree(tmp_path.resolve(), None, files)) == (
+        PlannedCheck(Language.python, CheckMode.isolated),
+        PlannedCheck(Language.go, CheckMode.native),
+        PlannedCheck(Language.typescript, CheckMode.isolated),
+    )
+    existing = runner.invoke(app, ["policy", str(tmp_path)])
+    assert existing.exit_code == 2 and existing.stdout == ""
+    assert "already exists" in existing.stderr
+    assert policy.read_text(encoding="utf-8") == result.stdout
+
+
+def test_policy_preview_rejects_nested_git_scope_and_empty_project(tmp_path: Path) -> None:
+    with pytest.raises(PolicyError, match="Git repository root"):
+        preview_policy(SourceTree(tmp_path / "nested", tmp_path, (Path("example.py"),)))
+    empty = CliRunner().invoke(app, ["policy", str(tmp_path)])
+    assert empty.exit_code == 2 and empty.stdout == ""
+    assert "No supported source files" in empty.stderr
 
 
 @pytest.mark.parametrize(
