@@ -27,6 +27,7 @@ from codalume.external_formatter import (
     propose_external_format,
 )
 from codalume.go_readability import analyze_go
+from codalume.managed_setup import ManagedSetupError, prepare_tool, require_cached_tool
 from codalume.policy import PolicyError, load_policy, parse_cli_plan
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, propose_changes
@@ -66,9 +67,9 @@ def _display(value: str) -> str:
     return value if value.isprintable() else json.dumps(value, ensure_ascii=True)
 
 
-def _sources(path: Path) -> SourceTree:
+def _sources(path: Path, *, trusted_tools: bool = False) -> SourceTree:
     try:
-        return discover(path)
+        return discover(path, trusted_tools=trusted_tools)
     except DiscoveryError as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
@@ -162,6 +163,46 @@ class CheckLanguage(StrEnum):
 IsolatedOption = Annotated[
     bool, typer.Option("--isolated", help="Ignore Ruff configuration files.")
 ]
+ManagedOption = Annotated[
+    bool, typer.Option("--managed", help="Use verified cached Ruff for Python without downloading.")
+]
+
+
+class ManagedToolName(StrEnum):
+    ruff = "ruff"
+
+
+@app.command()
+def setup(
+    tool: Annotated[ManagedToolName, typer.Option(help="Select a managed tool to prepare.")],
+    path: Annotated[Path, typer.Argument(help="Workspace to prepare.")] = Path("."),
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Approve the pinned official download.")
+    ] = False,
+    offline: Annotated[
+        bool, typer.Option("--offline", help="Use the verified cache only.")
+    ] = False,
+) -> None:
+    """Prepare or verify an explicitly selected managed tool."""
+    try:
+        if not path.is_dir():
+            raise SourceError("Setup requires a workspace directory.")
+        workspace = path.resolve()
+        root = next(
+            (parent for parent in (workspace, *workspace.parents) if (parent / ".git").exists()),
+            workspace,
+        )
+        selection = prepare_tool(tool.value, root, consent=yes, offline=offline)
+    except (ManagedSetupError, SourceError) as exc:
+        typer.echo(f"codalume: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(f"{tool.value} {selection.version} ready.")
+
+
+def _managed_ruff(sources: SourceTree, managed: bool) -> Path | None:
+    if not managed or not sources.python_files:
+        return None
+    return require_cached_tool("ruff", sources.repository or sources.root)
 
 
 @app.command()
@@ -185,10 +226,13 @@ def check(
             "--lint", help="Lint JavaScript or TypeScript with Biome. Requires --isolated."
         ),
     ] = False,
+    managed: ManagedOption = False,
 ) -> None:
     """Report lint or formatting findings for the selected language."""
     selected_language = Language(language)
     try:
+        if managed and selected_language != Language.python:
+            raise ManagedSetupError("--managed is currently available for Python.")
         if lint_rules and (selected_language not in BIOME_LANGUAGES or not isolated):
             raise BiomeError(
                 "Use --lint --isolated with --language javascript or --language typescript."
@@ -201,19 +245,21 @@ def check(
             raise SourceError(
                 "--isolated is only available for Python, JavaScript, and TypeScript checks."
             )
-        sources = _sources(path)
+        sources = _sources(path, trusted_tools=managed)
         findings, empty_message = run_check(
             sources,
             selected_language,
             isolated=isolated,
             lint_rules=lint_rules,
             utf16=output == ReportFormat.json_v2,
+            executable_path=_managed_ruff(sources, managed),
         )
     except (
         BiomeError,
         CoordinateError,
         DiagnosticLimitError,
         ExternalFormatError,
+        ManagedSetupError,
         RuffError,
         SourceError,
     ) as exc:
@@ -304,11 +350,14 @@ def _edit(
     lint_fixes: bool,
     isolated: bool,
     language: Language = Language.python,
+    managed: bool = False,
 ) -> None:
     if diff and write:
         typer.echo("codalume: Choose one of --diff and --write.", err=True)
         raise typer.Exit(2)
     try:
+        if managed and language != Language.python:
+            raise ManagedSetupError("--managed is currently available for Python.")
         if isolated and language != Language.python and language not in BIOME_LANGUAGES:
             raise SourceError(
                 "--isolated is only available for Python, JavaScript, and TypeScript formatting."
@@ -317,14 +366,19 @@ def _edit(
             raise SourceError(
                 "Writing changes requires a platform with directory-descriptor support."
             )
-        sources = _sources(path)
+        sources = _sources(path, trusted_tools=managed)
         if language == Language.python:
-            changes = propose_changes(sources, lint_fixes=lint_fixes, isolated=isolated)
+            changes = propose_changes(
+                sources,
+                lint_fixes=lint_fixes,
+                isolated=isolated,
+                executable_path=_managed_ruff(sources, managed),
+            )
         else:
             changes = propose_external_format(sources, language, isolated=isolated)
         if write:
             apply_changes(sources.root, changes)
-    except (ExternalFormatError, RuffError, SourceError) as exc:
+    except (ExternalFormatError, ManagedSetupError, RuffError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
 
@@ -362,9 +416,18 @@ def format_sources(
         bool,
         typer.Option("--isolated", help="Ignore Ruff or Biome configuration files."),
     ] = False,
+    managed: ManagedOption = False,
 ) -> None:
     """Check formatting or explicitly preview or write changes."""
-    _edit(path, diff=diff, write=write, lint_fixes=False, isolated=isolated, language=language)
+    _edit(
+        path,
+        diff=diff,
+        write=write,
+        lint_fixes=False,
+        isolated=isolated,
+        language=language,
+        managed=managed,
+    )
 
 
 @app.command()
@@ -373,9 +436,10 @@ def fix(
     diff: DiffOption = False,
     write: WriteOption = False,
     isolated: IsolatedOption = False,
+    managed: ManagedOption = False,
 ) -> None:
     """Check for Ruff's safe lint fixes or explicitly preview or write them."""
-    _edit(path, diff=diff, write=write, lint_fixes=True, isolated=isolated)
+    _edit(path, diff=diff, write=write, lint_fixes=True, isolated=isolated, managed=managed)
 
 
 class ReadabilityLanguage(StrEnum):

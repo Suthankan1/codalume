@@ -98,6 +98,18 @@ def _compatible(path: Path, tool: str, expected: str, root: Path) -> str:
     return version
 
 
+def trusted_git(workspace: Path) -> str | None:
+    """Choose Git outside the workspace for managed-mode discovery."""
+    filename = "git.exe" if os.name == "nt" else "git"
+    root = workspace.resolve()
+    for entry in os.get_exec_path()[:128]:
+        try:
+            return str(_local_candidate(Path(entry) / filename, workspace, root))
+        except _CandidateError:
+            continue
+    return None
+
+
 def _cache_resolution(
     tool: str, expected: str, root: Path, cache: ManagedCache | None, prior_reason: str
 ) -> ToolResolution:
