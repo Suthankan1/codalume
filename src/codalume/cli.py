@@ -29,6 +29,14 @@ from codalume.external_formatter import (
 from codalume.go_readability import analyze_go
 from codalume.managed_setup import ManagedSetupError, prepare_tool, require_cached_tool
 from codalume.policy import PolicyError, load_policy, parse_cli_plan
+from codalume.project_setup import (
+    Operation,
+    ToolReadiness,
+    apply_project_setup,
+    inspect_project_tools,
+    project_tool_groups,
+    tool_result,
+)
 from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
@@ -182,10 +190,75 @@ _MANAGED_TOOLS = {
 }
 
 
+class SetupOutput(StrEnum):
+    text = "text"
+    json_v1 = "json-v1"
+
+
+SetupFormatOption = Annotated[
+    SetupOutput, typer.Option("--format", help="Setup and readiness output format.")
+]
+SetupLanguageOption = Annotated[
+    list[Language] | None,
+    typer.Option("--language", help="Select a project language. Repeat to select several."),
+]
+
+
+def _setup_workspace(path: Path) -> Path:
+    if not path.is_dir():
+        raise SourceError("Setup requires a workspace directory.")
+    workspace = path.resolve()
+    return next(
+        (parent for parent in (workspace, *workspace.parents) if (parent / ".git").exists()),
+        workspace,
+    )
+
+
+def _print_tool_plan(plan: list[ToolReadiness], *, err: bool = False) -> None:
+    if not plan:
+        typer.echo("No supported source scopes found.", err=err)
+    for item in plan:
+        size = f" Download size {item.download_bytes:,} bytes." if item.download_bytes else ""
+        typer.echo(
+            f"{item.tool} {item.state} ({', '.join(item.scopes)}). {item.message}{size}", err=err
+        )
+
+
+def _report_setup(
+    operation: Operation, plan: list[ToolReadiness], output: SetupOutput, *, cancelled: bool = False
+) -> None:
+    code, envelope = tool_result(operation, plan, cancelled=cancelled)
+    if output == SetupOutput.json_v1:
+        typer.echo(json.dumps(envelope))
+    else:
+        _print_tool_plan(plan)
+        if any(item.reason == "consent-required" for item in plan):
+            typer.echo("Use --yes to authorize the listed downloads.", err=True)
+    if code:
+        raise typer.Exit(code)
+
+
+@app.command()
+def status(
+    path: Annotated[Path, typer.Argument(help="Workspace to inspect.")] = Path("."),
+    languages: SetupLanguageOption = None,
+    output: SetupFormatOption = SetupOutput.text,
+) -> None:
+    """Report cached tool readiness for the project's available source scopes."""
+    sources = _sources(path, trusted_tools=True)
+    group = project_tool_groups(sources, set(languages) if languages is not None else None)
+    plan = inspect_project_tools(sources.repository or sources.root, group)
+    _report_setup("status", plan, output)
+
+
 @app.command()
 def setup(
-    tool: Annotated[ManagedToolName, typer.Option(help="Select a managed tool to prepare.")],
     path: Annotated[Path, typer.Argument(help="Workspace to prepare.")] = Path("."),
+    tool: Annotated[
+        ManagedToolName | None, typer.Option(help="Prepare one explicitly selected managed tool.")
+    ] = None,
+    languages: SetupLanguageOption = None,
+    output: SetupFormatOption = SetupOutput.text,
     yes: Annotated[
         bool, typer.Option("--yes", help="Approve the pinned official download.")
     ] = False,
@@ -193,20 +266,47 @@ def setup(
         bool, typer.Option("--offline", help="Use the verified cache only.")
     ] = False,
 ) -> None:
-    """Prepare or verify an explicitly selected managed tool."""
+    """Check or prepare just the managed tools needed by the selected scopes."""
+    interactive = (
+        output == SetupOutput.text
+        and typer.get_text_stream("stdin").isatty()
+        and typer.get_text_stream("stderr").isatty()
+    )
     try:
-        if not path.is_dir():
-            raise SourceError("Setup requires a workspace directory.")
-        workspace = path.resolve()
-        root = next(
-            (parent for parent in (workspace, *workspace.parents) if (parent / ".git").exists()),
-            workspace,
-        )
-        selection = prepare_tool(tool.value, root, consent=yes, offline=offline)
+        if tool is not None and languages is not None:
+            raise SourceError("Use either --tool or --language.")
+        if tool is not None:
+            root = _setup_workspace(path)
+            if output == SetupOutput.text and (yes or offline or not interactive):
+                selection = prepare_tool(tool.value, root, consent=yes, offline=offline)
+                typer.echo(f"{tool.value} {selection.version} ready.")
+                return
+            groups = {tool.value: (f"{tool.value}:setup",)}
+        else:
+            sources = _sources(path, trusted_tools=True)
+            root = sources.repository or sources.root
+            groups = project_tool_groups(sources, set(languages) if languages is not None else None)
     except (ManagedSetupError, SourceError) as exc:
         typer.echo(f"codalume: {exc}", err=True)
         raise typer.Exit(2) from exc
-    typer.echo(f"{tool.value} {selection.version} ready.")
+    plan = inspect_project_tools(root, groups)
+    cancelled = False
+    if (
+        not yes
+        and not offline
+        and interactive
+        and any(item.download_bytes is not None for item in plan)
+    ):
+        _print_tool_plan(plan, err=True)
+        try:
+            yes = typer.confirm("Download the listed tools?", err=True)
+        except (KeyboardInterrupt, typer.Abort):
+            yes = False
+        cancelled = not yes
+    completed, cancelled = apply_project_setup(
+        root, plan, consent=yes, offline=offline, cancelled=cancelled
+    )
+    _report_setup("setup", completed, output, cancelled=cancelled)
 
 
 def _managed_executable(

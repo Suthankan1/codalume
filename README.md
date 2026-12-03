@@ -23,6 +23,8 @@ page to verify them. See the [build and verification guide](docs/release.md).
 
 ## Quick start
 
+Development builds support [project-scoped setup and cache readiness](docs/project-setup.md).
+
 From the directory you want to inspect:
 
 ```bash
