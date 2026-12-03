@@ -24,15 +24,16 @@ _TARGETS = {
     "windows-x64": "win32-x64",
 }
 _OPC = {"[Content_Types].xml", "extension.vsixmanifest"}
+_VSCE_NAMES = {"README.md": "readme.md", "LICENSE": "LICENSE.txt"}
 
 
 def verify_vsix(archive: Path, staging: Path, target: str, version: str) -> None:
     """Check the VSIX catalog and the exact compiled code and native bytes."""
-    files = {
-        f"extension/{path.relative_to(staging).as_posix()}": path
-        for path in staging.rglob("*")
-        if path.is_file()
-    }
+    files = {}
+    for path in staging.rglob("*"):
+        if path.is_file():
+            name = path.relative_to(staging).as_posix()
+            files[f"extension/{_VSCE_NAMES.get(name, name)}"] = path
     with ZipFile(archive) as bundle:
         entries = bundle.infolist()
         names = {item.orig_filename for item in entries}
@@ -62,7 +63,7 @@ def verify_vsix(archive: Path, staging: Path, target: str, version: str) -> None
         ):
             raise RuntimeError("The VSIX identity does not match its requested version and target.")
         for name, path in files.items():
-            if name == "extension/README.md":
+            if name == "extension/readme.md":
                 continue  # VSCE rewrites relative README links for the package.
             entry = bundle.getinfo(name)
             if name.endswith("/codalume") and not (entry.external_attr >> 16) & stat.S_IXUSR:
@@ -88,6 +89,7 @@ def build(archive: Path, output: Path, revision: str, *, baseline: bool = False)
     if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise RuntimeError("The VSIX candidate requires an explicit numeric extension version.")
     manifest["version"] = version
+    manifest["files"] = ["out", "cores", "README.md", "LICENSE"]
     output.mkdir(parents=True, exist_ok=True)
     destination = output.resolve(strict=True) / f"codalume-{version}-{revision[:12]}-{target}.vsix"
     sidecar = destination.with_suffix(".sha256")
