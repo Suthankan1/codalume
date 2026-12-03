@@ -34,9 +34,13 @@ def test_unsupported_biome_platform_reports_missing_coverage(
     from codalume import managed_cache
 
     monkeypatch.setattr(managed_cache.platform, "machine", lambda: "riscv64")
+    monkeypatch.setattr(managed_cache.sysconfig, "get_platform", lambda: "win-riscv64")
+    install = Mock(side_effect=AssertionError("unexpected acquisition"))
+    monkeypatch.setattr(managed_setup, "install_managed_tool", install)
     result = runner.invoke(cli.app, ["setup", str(tmp_path), "--tool=biome", "--yes"])
     assert result.exit_code == 2 and result.stdout == ""
     assert "locally installed tool" in result.stderr
+    install.assert_not_called()
 
 
 @pytest.mark.parametrize("command", ["check", "format"])
