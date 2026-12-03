@@ -11,7 +11,10 @@ from the [candidate workflow](vscode-candidate.md). Prepare a local copy of
 the synthetic project before the session. Give the participant the matching
 VSIX and project folder, with an empty Codalume tool cache and no extra
 formatters installed for the fixture. Preserve any accessibility settings
-the participant needs.
+the participant needs. The [reviewed candidate run](https://github.com/Suthankan1/codalume/actions/runs/47101624000)
+provides the four platform VSIX files and their sidecars. Record the exact
+source revision and target used in each session. Facilitator setup takes
+place before the timed tasks.
 
 ```sh
 uv run --locked python -m scripts.create_usability_fixture /path/to/new-study-project
@@ -60,9 +63,15 @@ Terraform, which requires a compatible local tool.
 | Coverage limitation recognized | |
 | Feedback retained with consent | |
 
-Count click or keyboard actions and terminal commands separately. Record
-failures and recovered retries. Note why a participant stopped when a task
-could not be completed. Preserve the distinction between independent
+Start the timer when the participant begins installing the VSIX with the
+archive and sample project available. Stop at the first visible Codalume
+finding, or mark the task incomplete if the participant stops first. Record
+first findings with partial coverage separately from later full Python
+coverage. Count clicks, keyboard actions, and participant-entered terminal
+commands separately, including retries. Record any manually installed tool.
+If a participant opts out of note retention, discard their session record
+and exclude it from the aggregate. Record failures, recovered retries,
+and why a participant stopped. Preserve the distinction between independent
 completion and completion after help. Report only aggregate results and
 consented anonymized examples.
 
