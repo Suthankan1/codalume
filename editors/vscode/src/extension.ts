@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { checkCore, CoreEnvironment, CoreStatus, resolveCore, runVersion } from "./core";
 import { CoreCancelled, invokeCore } from "./process";
+import { registerDashboard } from "./dashboard";
 import { registerProjectAnalysis } from "./project-analysis";
 import { registerReview } from "./review";
 import { setupProject } from "./setup";
@@ -26,9 +27,11 @@ function coreEnvironment(context: vscode.ExtensionContext, folder: vscode.Worksp
 export function activate(context: vscode.ExtensionContext): void {
   const activeSetup = new Map<string, AbortController>();
   const output = vscode.window.createOutputChannel("Codalume");
-  registerProjectAnalysis(context, output, (folder) => coreEnvironment(context, folder), selectedFolder);
+  const problems = vscode.languages.createDiagnosticCollection("codalume");
+  const showAnalysis = registerDashboard(context, problems, selectedFolder);
+  registerProjectAnalysis(context, output, (folder) => coreEnvironment(context, folder), selectedFolder, problems, showAnalysis);
   registerReview(context, (folder) => coreEnvironment(context, folder));
-  context.subscriptions.push(output, new vscode.Disposable(() => {
+  context.subscriptions.push(output, problems, new vscode.Disposable(() => {
     for (const task of activeSetup.values()) task.abort();
   }));
   context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders((event) => {

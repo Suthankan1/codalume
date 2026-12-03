@@ -27,7 +27,7 @@ from codalume.discovery import (
     discover,
     language_of,
 )
-from codalume.explanations import explain
+from codalume.explanations import FORMAT_FINDINGS, explain
 from codalume.external_formatter import (
     BIOME_LANGUAGES,
     ExternalFormatError,
@@ -434,9 +434,6 @@ def analyze_project(
         raise typer.Exit(code)
 
 
-_FORMAT_FINDINGS = frozenset({"GO001", "JAVA001", "JS001", "TS001", "TF001", "CS001"})
-
-
 def _report_analysis(
     result: AnalysisResult, output: SetupOutput, *, explain_findings: bool = False
 ) -> None:
@@ -448,7 +445,7 @@ def _report_analysis(
         for finding in result.diagnostics:
             language = language_of(Path(finding.path))
             category = "lint"
-            if finding.code in _FORMAT_FINDINGS:
+            if finding.code in FORMAT_FINDINGS:
                 category = "formatting"
             elif finding.code.startswith("PY"):
                 category = "readability"

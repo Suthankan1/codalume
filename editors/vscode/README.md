@@ -22,6 +22,11 @@ Save editor changes and rerun analysis to refresh affected findings. The
 notification supports cancellation. Partial results show available findings
 and list unavailable checks in the Codalume output.
 
+Open **Codalume** in the Explorer sidebar for the selected project
+summary, check coverage, and findings grouped by category. Expand a
+finding for its explanation, or press Enter to open the reported source
+location. The Problems panel shows the full list for large reports.
+
 Save a supported Python file and run **Codalume: Preview Python
 Improvement** to compare the original and proposed changes in a read-only
 diff. Choose safe lint fixes, formatting, or both. On platforms with
@@ -36,6 +41,10 @@ cd editors/vscode
 npm ci --ignore-scripts
 npm test
 ```
+
+After editing the CLI explanation rules, run
+`uv run --locked python -m scripts.export_vscode_explanations` from the
+repository root to refresh the bundled catalog.
 
 From the repository root, stage the verified native ZIP and SHA-256 sidecar
 from a [standalone candidate](../../docs/standalone-candidate.md). Supply the
