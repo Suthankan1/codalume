@@ -1,0 +1,4 @@
+/cores/
+/node_modules/
+/out/
+/*.vsix

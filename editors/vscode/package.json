@@ -1,0 +1,31 @@
+{
+  "name": "codalume",
+  "displayName": "Codalume",
+  "description": "Local code readability and consistency checks for trusted workspaces.",
+  "version": "0.1.0",
+  "publisher": "codalume",
+  "license": "Apache-2.0",
+  "private": true,
+  "engines": { "vscode": "^1.96.0" },
+  "main": "./out/extension.js",
+  "extensionKind": ["ui"],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Codalume requires workspace trust to start its bundled command-line core."
+    }
+  },
+  "contributes": {
+    "commands": [{ "command": "codalume.status", "title": "Codalume: Check Core Status" }]
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "test": "npm run compile && node --test test/core.test.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.0",
+    "@types/vscode": "1.96.0",
+    "typescript": "5.9.3"
+  }
+}
