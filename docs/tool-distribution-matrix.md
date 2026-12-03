@@ -8,7 +8,7 @@ This design records the first managed-tool targets for [#136](https://github.com
 | --- | --- | --- | --- | --- | --- | --- |
 | Ruff | Direct | Direct | Direct | Direct | Direct | Direct |
 | Biome | Direct | Direct | Direct | Direct | Direct | Direct |
-| gofmt | Local | Local | Local | Local | Local | Local |
+| gofmt | Direct | Direct | Direct | Direct | Direct | Direct |
 | Go readability helper | Source | Source | Source | Source | Source | Source |
 | Google Java Format | Direct | Direct | Local | Direct | Direct | Local |
 | Terraform | Local | Local | Local | Local | Local | Local |
@@ -56,9 +56,9 @@ time. An absent digest or unknown target prevents managed acquisition.
   license](https://github.com/astral-sh/ruff/blob/0.17.6/LICENSE)
   [Biome MIT license](https://github.com/biomejs/biome/blob/%40biomejs%2Fbiome%402.6.9/LICENSE-MIT)
   [Biome Apache license](https://github.com/biomejs/biome/blob/%40biomejs%2Fbiome%402.6.9/LICENSE-APACHE)
-- **Go.** Prefer a compatible local `gofmt` to pulling a complete SDK solely
-  for formatting. Review a private, verified direct SDK archive or an
-  upstream-approved standalone path separately. The source-built Go helper
+- **Go.** Prefer a compatible local `gofmt`. The approved download uses
+  the verified official SDK archive and retains only `gofmt` in the
+  private tool cache. The source-built Go helper
   uses the standard library and can run without an installed Go SDK after
   compilation. Prebuilt helper release assets are deferred to [#145](https://github.com/Suthankan1/codalume/issues/145).
   Codalume's Apache-2.0 license and applicable Go BSD notices need to

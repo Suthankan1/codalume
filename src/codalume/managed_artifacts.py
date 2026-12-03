@@ -19,27 +19,33 @@ from urllib.parse import urljoin, urlsplit
 from codalume.managed_cache import ManagedTarget
 from codalume.managed_manifest import ApprovedArtifact, load_managed_manifest
 
-_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
+_DOWNLOAD_HOSTS = {
+    "github.com": frozenset({"github.com", "release-assets.githubusercontent.com"}),
+    "go.dev": frozenset({"go.dev", "dl.google.com"}),
+}
 _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 _MAX_REDIRECTS = 3
 _IO_TIMEOUT = 10
 _TRANSFER_SECONDS = 120
+_SDK_TRANSFER_SECONDS = 360
 _CHUNK_SIZE = 64 * 1024
 _MAX_EXPANDED_BYTES = 128 * 1024 * 1024
+_MAX_SDK_BYTES = 512 * 1024 * 1024
+_MAX_SDK_ENTRIES = 25_000
 
 
 class ManagedArtifactError(Exception):
     """Safe to display without including transport URLs or server response bodies."""
 
 
-def _download_target(url: str) -> tuple[str, str]:
+def _download_target(url: str, allowed_hosts: frozenset[str]) -> tuple[str, str]:
     try:
         parts = urlsplit(url)
     except ValueError:
         raise ManagedArtifactError("The artifact server returned an invalid redirect.") from None
     if (
         parts.scheme != "https"
-        or parts.netloc not in _DOWNLOAD_HOSTS
+        or parts.netloc not in allowed_hosts
         or not parts.path.startswith("/")
         or parts.fragment
     ):
@@ -89,11 +95,13 @@ def _read_verified(
 
 
 def _download(artifact: ApprovedArtifact, destination: Path) -> None:
-    deadline = monotonic() + _TRANSFER_SECONDS
+    duration = _SDK_TRANSFER_SECONDS if artifact.format.startswith("go-sdk-") else _TRANSFER_SECONDS
+    deadline = monotonic() + duration
     url = artifact.url
     try:
+        allowed_hosts = _DOWNLOAD_HOSTS.get(urlsplit(url).netloc, frozenset())
         for _ in range(_MAX_REDIRECTS + 1):
-            host, path = _download_target(url)
+            host, path = _download_target(url, allowed_hosts)
             with closing(http.client.HTTPSConnection(host, timeout=_remaining(deadline))) as client:
                 client.request("GET", path, headers={"Accept-Encoding": "identity"})
                 with client.getresponse() as response:
@@ -189,6 +197,77 @@ def _extract_tar(archive: Path, binary: Path, directory_name: str, executable: s
         raise ManagedArtifactError("The tool archive is missing its expected executable.")
 
 
+def _safe_sdk_path(name: str) -> bool:
+    components = name.removesuffix("/").split("/")
+    return (
+        components[0] == "go"
+        and all(part not in {"", ".", ".."} for part in components)
+        and not any(character in name for character in ("\\", "\x00", ":"))
+    )
+
+
+def _go_sdk_zip(archive: Path, binary: Path) -> None:
+    with zipfile.ZipFile(archive) as packed:
+        entries = packed.infolist()
+        if (
+            len(entries) > _MAX_SDK_ENTRIES
+            or sum(entry.file_size for entry in entries) > _MAX_SDK_BYTES
+        ):
+            raise ManagedArtifactError("The Go archive exceeds its entry or expansion limit.")
+        selected = None
+        for entry in entries:
+            mode = stat.S_IFMT(entry.external_attr >> 16)
+            if (
+                not _safe_sdk_path(entry.orig_filename)
+                or mode not in (0, stat.S_IFDIR, stat.S_IFREG)
+                or entry.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or entry.flag_bits & 1
+            ):
+                raise ManagedArtifactError("The Go archive contains an unsafe entry.")
+            if entry.orig_filename == "go/bin/gofmt.exe":
+                if selected is not None or mode == stat.S_IFDIR:
+                    raise ManagedArtifactError(
+                        "The Go archive contains an ambiguous formatter entry."
+                    )
+                selected = entry
+        if selected is None or not 0 < selected.file_size <= _MAX_EXPANDED_BYTES:
+            raise ManagedArtifactError("The Go archive is missing its expected formatter.")
+        with packed.open(selected) as source:
+            if _copy_bounded(source, binary, selected.file_size) != selected.file_size:
+                raise ManagedArtifactError("The archived formatter size is inconsistent.")
+
+
+def _go_sdk_tar(archive: Path, binary: Path) -> None:
+    uncompressed = binary.parent / "go-sdk.tar"
+    with gzip.open(archive, "rb") as stream:
+        _copy_bounded(stream, uncompressed, _MAX_SDK_BYTES)
+    selected = None
+    with tarfile.open(uncompressed, mode="r:") as packed:
+        for index, entry in enumerate(packed, start=1):
+            if index > _MAX_SDK_ENTRIES:
+                raise ManagedArtifactError("The Go archive exceeds its entry limit.")
+            if (
+                not _safe_sdk_path(entry.name)
+                or entry.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE)
+                or entry.issparse()
+            ):
+                raise ManagedArtifactError("The Go archive contains an unsafe entry.")
+            if entry.name == "go/bin/gofmt":
+                if selected is not None or not entry.isfile():
+                    raise ManagedArtifactError(
+                        "The Go archive contains an ambiguous formatter entry."
+                    )
+                selected = entry
+        if selected is None or not 0 < selected.size <= _MAX_EXPANDED_BYTES:
+            raise ManagedArtifactError("The Go archive is missing its expected formatter.")
+        source = packed.extractfile(selected)
+        if source is None:
+            raise ManagedArtifactError("The Go archive has no readable formatter.")
+        with source:
+            if _copy_bounded(source, binary, selected.size) != selected.size:
+                raise ManagedArtifactError("The archived formatter size is inconsistent.")
+
+
 def _stage(artifact: ApprovedArtifact, directory: Path, executable: str) -> Path:
     archive = directory / "download.partial"
     _download(artifact, archive)
@@ -198,6 +277,10 @@ def _stage(artifact: ApprovedArtifact, directory: Path, executable: str) -> Path
             _extract_zip(archive, binary, executable)
         elif artifact.format == "tar.gz":
             _extract_tar(archive, binary, artifact.name.removesuffix(".tar.gz"), executable)
+        elif artifact.format == "go-sdk-zip":
+            _go_sdk_zip(archive, binary)
+        elif artifact.format == "go-sdk-tar.gz":
+            _go_sdk_tar(archive, binary)
         else:
             binary = archive
         binary.chmod(0o700)

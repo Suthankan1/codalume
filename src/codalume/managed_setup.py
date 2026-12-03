@@ -34,7 +34,7 @@ def prepare_tool(
                 raise ManagedSetupError(selection.reason)
             return selection
         cache = _project_cache(workspace)
-        selection = resolve_managed_tool(tool, workspace, cache=cache, pinned_only=True)
+        selection = resolve_managed_tool(tool, workspace, cache=cache, pinned_only=tool != "gofmt")
         if selection.executable is not None:
             return selection
         if offline:

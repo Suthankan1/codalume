@@ -39,8 +39,9 @@ _JAVA_NATIVE_TARGETS = {
     ManagedTarget.macos_arm64: "darwin-arm64",
     ManagedTarget.windows_x64: "windows-x86-64.exe",
 }
+_GO_SYSTEM = {"linux": "linux", "macos": "darwin", "windows": "windows"}
 
-ArtifactFormat = Literal["raw", "zip", "tar.gz"]
+ArtifactFormat = Literal["raw", "zip", "tar.gz", "go-sdk-zip", "go-sdk-tar.gz"]
 
 
 class ManagedManifestError(Exception):
@@ -100,6 +101,13 @@ def _release_asset(
             f"https://github.com/google/google-java-format/releases/download/v{version}/{name}",
             "raw",
         )
+    if tool == "gofmt":
+        go_os = _GO_SYSTEM[os_id]
+        go_arch = "amd64" if arch == "x64" else "arm64"
+        suffix = "zip" if os_id == "windows" else "tar.gz"
+        archive_format: ArtifactFormat = "go-sdk-zip" if os_id == "windows" else "go-sdk-tar.gz"
+        name = f"go{version}.{go_os}-{go_arch}.{suffix}"
+        return name, f"https://go.dev/dl/{name}", archive_format
     raise ManagedManifestError(f"No approved upstream artifact source for {tool}.")
 
 

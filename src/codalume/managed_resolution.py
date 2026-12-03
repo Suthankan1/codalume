@@ -27,6 +27,7 @@ _VERSION_REPORT = {
     "biome": re.compile(rb"Version: ([0-9]+\.[0-9]+\.[0-9]+)"),
     "google-java-format": re.compile(rb"google-java-format: Version ([0-9]+\.[0-9]+\.[0-9]+)"),
     "terraform": re.compile(rb"([0-9]+\.[0-9]+\.[0-9]+)"),
+    "gofmt": re.compile(rb"([0-9]+\.[0-9]+\.[0-9]+)"),
 }
 _PROBE_ENV = frozenset({"SYSTEMROOT", "WINDIR"})
 
@@ -91,12 +92,18 @@ def _version(path: Path, tool: str, root: Path) -> str:
             raise _CandidateError("Choose a temporary directory outside the workspace.")
         env = {key: value for key, value in os.environ.items() if key.upper() in _PROBE_ENV}
         arguments = ["--version"]
+        probe = path
         if tool == "terraform":
             arguments = ["version", "-json"]
             env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
+        if tool == "gofmt":
+            companion = "go.exe" if os.name == "nt" else "go"
+            probe = _local_candidate(path.with_name(companion), root, root)
+            arguments = ["version", str(path)]
+            env.update(GOENV="off", GOTOOLCHAIN="local", GOPROXY="off", GOSUMDB="off", GOWORK="off")
         with TemporaryDirectory(prefix="codalume-probe-", dir=temp_root) as directory:
             result = run_tool(
-                [str(path), *arguments],
+                [str(probe), *arguments],
                 cwd=Path(directory),
                 env=env,
                 timeout=3,
@@ -110,11 +117,16 @@ def _version(path: Path, tool: str, root: Path) -> str:
         if tool == "google-java-format"
         else (result.stdout, result.stderr)
     )
-    limit = 4096 if tool == "terraform" else 256
+    limit = 4096 if tool in {"terraform", "gofmt"} else 256
     if result.returncode or unexpected or len(report) > limit:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")
     if tool == "terraform":
         report = _terraform_version(report)
+    if tool == "gofmt":
+        prefix = os.fsencode(path) + b": go"
+        if not report.startswith(prefix):
+            raise _CandidateError("Go did not report the version of the selected formatter.")
+        report = report.removeprefix(prefix)
     match = _VERSION_REPORT[tool].fullmatch(report.strip())
     if match is None:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")
@@ -171,7 +183,8 @@ def _cache_resolution(
         if installed is None:
             raise ManagedCacheError(f"Verified {tool} {expected} is missing. Run approved setup.")
         path = _local_candidate(installed, root, root)
-        version = _compatible(path, tool, expected, root)
+        # The installed gofmt digest identifies its toolchain without a separate go executable.
+        version = expected if tool == "gofmt" else _compatible(path, tool, expected, root)
     except (_CandidateError, ManagedCacheError) as error:
         return ToolResolution(None, None, None, f"{prior_reason}{error}")
     except OSError:
