@@ -5,6 +5,11 @@
   "version": "0.1.0",
   "publisher": "codalume",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Suthankan1/codalume.git",
+    "directory": "editors/vscode"
+  },
   "private": true,
   "engines": { "vscode": "^1.96.0" },
   "main": "./out/extension.js",
@@ -47,6 +52,13 @@
   "devDependencies": {
     "@types/node": "22.19.0",
     "@types/vscode": "1.96.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "11.0.10"
+    }
   }
 }

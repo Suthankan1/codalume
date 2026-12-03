@@ -56,6 +56,9 @@ Ruff. VS Code owns saving the result. Another selected formatter keeps
 control of its language. Use a supported, trusted local workspace and an
 existing Python source file. Unsaved edits in that file can be formatted.
 
+See [VS Code preview candidates](../../docs/vscode-candidate.md) for
+platform packages and installation verification.
+
 Build and test the TypeScript extension using Node.js 22 or newer.
 
 ```sh
