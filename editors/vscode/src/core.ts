@@ -157,9 +157,11 @@ async function verifyTree(root: string, files: Map<string, CoreFile>): Promise<v
   if (files.size) throw new Error("The core bundle is incomplete.");
 }
 
-export async function runVersion(executable: string, workspacePath: string, timeoutMs = 15_000): Promise<string> {
+export async function runVersion(
+  executable: string, workspacePath: string, timeoutMs = 15_000, signal?: AbortSignal,
+): Promise<string> {
   const result = await invokeCore(executable, ["--version"], workspacePath, {
-    timeoutMs, maxBytes: 64 * 1024, emptyPath: true,
+    timeoutMs, maxBytes: 64 * 1024, emptyPath: true, signal,
   });
   if (result.code !== 0 || result.stderr) throw new Error("The bundled core could not start.");
   return result.stdout.trim();
