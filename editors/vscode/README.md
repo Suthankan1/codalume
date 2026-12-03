@@ -27,6 +27,13 @@ summary, check coverage, and findings grouped by category. Expand a
 finding for its explanation, or press Enter to open the reported source
 location. The Problems panel shows the full list for large reports.
 
+Use **Codalume: Analyze Current File** for one saved file or
+**Codalume: Analyze Changed Files** for Git working-tree changes. Enable
+`codalume.liveAnalysis` to analyze supported files after saving them in a
+trusted workspace. Live analysis is off by default and uses the same local
+tools and exclusions as manual analysis. It groups rapid saves and updates
+just the saved file’s diagnostics.
+
 Save a supported Python file and run **Codalume: Preview Python
 Improvement** to compare the original and proposed changes in a read-only
 diff. Choose safe lint fixes, formatting, or both. On platforms with
