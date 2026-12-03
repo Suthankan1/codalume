@@ -48,7 +48,7 @@ a separately reviewed compatibility decision explicitly changes them.
   supported platform boundaries (guarded writes on macOS/Linux in alpha.3).
 - Preserve diagnostics JSON v1/v2, GitHub annotations and current 0/1/2
   semantics. Status 2 has no partial diagnostic stdout. New setup/progress
-  contracts must be versioned separately; never intermix human progress with JSON.
+  use a [separate versioned protocol](setup-analysis-protocol.md).
 - Detect only nonempty supported scopes; use bounded discovery. Existing
   repository policy and language configuration are reviewed inputs, not an
   authority to execute arbitrary commands or fetch artifacts.

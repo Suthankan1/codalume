@@ -41,6 +41,7 @@ codalume = "codalume.cli:app"
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.25,<5",
     "pytest>=8.0",
     "ruff>=0.6",
 ]

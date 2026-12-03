@@ -1,0 +1,139 @@
+{
+  "ready": [
+    {
+      "schema_version": 1,
+      "request_id": "ready-1",
+      "operation": "status",
+      "sequence": 0,
+      "event": "result",
+      "result": {
+        "outcome": "ready",
+        "coverage": [
+          {
+            "id": "python:check",
+            "state": "ready"
+          }
+        ]
+      }
+    }
+  ],
+  "offline_missing": [
+    {
+      "schema_version": 1,
+      "request_id": "offline-1",
+      "operation": "setup",
+      "sequence": 0,
+      "event": "result",
+      "result": {
+        "outcome": "blocked",
+        "coverage": [
+          {
+            "id": "python:check",
+            "state": "missing",
+            "reason": "offline"
+          }
+        ]
+      }
+    }
+  ],
+  "failed_download": [
+    {
+      "schema_version": 1,
+      "request_id": "failure-1",
+      "operation": "setup",
+      "sequence": 0,
+      "event": "progress",
+      "progress": {
+        "stage": "download",
+        "completed": 0,
+        "total": 1
+      }
+    },
+    {
+      "schema_version": 1,
+      "request_id": "failure-1",
+      "operation": "setup",
+      "sequence": 1,
+      "event": "result",
+      "result": {
+        "outcome": "failed",
+        "coverage": [
+          {
+            "id": "python:check",
+            "state": "failed",
+            "reason": "download-failed"
+          }
+        ]
+      }
+    }
+  ],
+  "cancelled": [
+    {
+      "schema_version": 1,
+      "request_id": "cancel-1",
+      "operation": "analyze",
+      "sequence": 0,
+      "event": "progress",
+      "progress": {
+        "stage": "analyze"
+      }
+    },
+    {
+      "schema_version": 1,
+      "request_id": "cancel-1",
+      "operation": "analyze",
+      "sequence": 1,
+      "event": "result",
+      "result": {
+        "outcome": "cancelled",
+        "coverage": [
+          {
+            "id": "python:check",
+            "state": "skipped",
+            "reason": "cancelled"
+          }
+        ]
+      }
+    }
+  ],
+  "partial": [
+    {
+      "schema_version": 1,
+      "request_id": "partial-1",
+      "operation": "analyze",
+      "sequence": 0,
+      "event": "progress",
+      "progress": {
+        "stage": "analyze",
+        "completed": 1,
+        "total": 2
+      }
+    },
+    {
+      "schema_version": 1,
+      "request_id": "partial-1",
+      "operation": "analyze",
+      "sequence": 1,
+      "event": "result",
+      "result": {
+        "outcome": "partial",
+        "coverage": [
+          {
+            "id": "python:check",
+            "state": "analyzed"
+          },
+          {
+            "id": "rust:check",
+            "state": "unsupported",
+            "reason": "unsupported-language"
+          }
+        ],
+        "diagnostics": {
+          "schema_version": 2,
+          "column_encoding": "utf-16",
+          "diagnostics": []
+        }
+      }
+    }
+  ]
+}
