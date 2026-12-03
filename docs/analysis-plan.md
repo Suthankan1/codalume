@@ -3,6 +3,8 @@
 ```sh
 codalume analyze .
 codalume analyze . --explain
+codalume analyze . --changed
+codalume analyze . --file src/example.py
 codalume analyze . --format json-v1
 codalume analyze --plan .
 codalume analyze --plan . --language python --language typescript
@@ -17,6 +19,17 @@ existing formatting checks. The default plan also includes Python
 readability using the built-in AST analyzer. A scoped policy selected with `--policy` takes
 precedence and can request an additional isolated JavaScript-family lint
 check. Explicit language selections apply to the default plan.
+
+`--changed` selects staged, unstaged, and untracked sources in a Git
+working tree. A rename selects its destination if it is supported. Deleted,
+ignored untracked, and excluded files are skipped. Git filters that run
+external commands are disabled during detection, so paths using those
+filters can be reported conservatively. Outside Git, use `--file` or
+explicitly analyze the whole directory.
+
+`--file` selects one supported file inside the workspace. Relative file
+paths start at the workspace directory. Both options preserve
+workspace-relative diagnostic locations and apply to `--plan` as well.
 
 A plan checks for usable trusted tool paths without downloading. It reports
 missing tools and explicitly requested unsupported languages. It succeeds

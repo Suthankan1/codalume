@@ -13,6 +13,7 @@ from codalume.tool_process import ToolOutputError, run_tool
 
 _MAX_SOURCE_FILES = 100_000
 _MAX_WALK_ENTRIES = 1_000_000
+_MAX_FILTERS = 64
 
 SKIP_DIRECTORIES = frozenset(
     {
@@ -111,17 +112,34 @@ def executable(name: str) -> str | None:
     return None
 
 
-def discover(path: Path, *, trusted_tools: bool = False) -> SourceTree:
+def discover(
+    path: Path, *, trusted_tools: bool = False, changed: bool = False, file: Path | None = None
+) -> SourceTree:
     """Scan the selected directory and return sorted paths relative to it."""
     try:
         info = path.lstat()
         if is_link(info) or not stat.S_ISDIR(info.st_mode):
             raise DiscoveryError(f"Expected a directory, got {str(path)!r}.")
         root = path.resolve(strict=True)
+        if changed and file is not None:
+            raise DiscoveryError("Choose either --changed or --file.")
+        if file is not None and file.is_absolute():
+            if file.is_relative_to(path.absolute()):
+                file = file.relative_to(path.absolute())
+            elif file.is_relative_to(root):
+                file = file.relative_to(root)
+            else:
+                raise DiscoveryError("The selected file must be inside the workspace.")
+        if file is not None and not _is_source_file(root, file):
+            raise DiscoveryError("The selected file is missing, excluded, or unsupported.")
         candidates: Iterable[Path]
         marker = next((p for p in (root, *root.parents) if _git_marker(p)), None)
         if marker is None:
-            candidates = _walk(root)
+            if changed:
+                raise DiscoveryError(
+                    "--changed requires a Git working tree. Select a file with --file."
+                )
+            candidates = _walk(root) if file is None else (file,)
             repository = None
         else:
             if is_link((marker / ".git").lstat()):
@@ -140,11 +158,26 @@ def discover(path: Path, *, trusted_tools: bool = False) -> SourceTree:
             repository = Path(os.fsdecode(top)).resolve(strict=True)
             if repository != marker or not root.is_relative_to(repository):
                 raise DiscoveryError("Git reported an unexpected working-tree root.")
-            listing = _git(
-                git, root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"
-            )
-            candidates = {Path(os.fsdecode(name)) for name in listing.split(b"\0") if name}
-        return SourceTree(root, repository, _select_files(root, candidates))
+            if changed:
+                candidates = _changed_files(git, root, repository)
+            else:
+                pathspec = () if file is None else (f":(literal){file.as_posix()}",)
+                listing = _git(
+                    git,
+                    root,
+                    "ls-files",
+                    "-z",
+                    "--cached",
+                    "--others",
+                    "--exclude-standard",
+                    "--",
+                    *pathspec,
+                )
+                candidates = {Path(os.fsdecode(name)) for name in listing.split(b"\0") if name}
+        files = _select_files(root, candidates)
+        if file is not None and files != (file,):
+            raise DiscoveryError("The selected file is excluded by Git.")
+        return SourceTree(root, repository, files)
     except (OSError, ValueError) as exc:
         raise DiscoveryError(f"Could not scan {str(path)!r}: {exc}") from exc
 
@@ -155,6 +188,51 @@ def _git_marker(directory: Path) -> bool:
     except (FileNotFoundError, NotADirectoryError):
         return False
     return True
+
+
+def _changed_files(git: str, root: Path, repository: Path) -> set[Path]:
+    config = _git(git, root, "config", "--null", "--name-only", "--list")
+    filters = {
+        os.fsdecode(key.rsplit(b".", 1)[0])
+        for key in config.split(b"\0")
+        if key.startswith(b"filter.") and key.count(b".") >= 2
+    }
+    if len(filters) > _MAX_FILTERS or any("=" in key or not key.isprintable() for key in filters):
+        raise DiscoveryError("Git has too many or unsupported filter definitions for a safe scan.")
+    # Git status may compare file content after applying configured clean filters.
+    # Disable executable filters and keep changes with transformed content conservative.
+    disabled = [
+        option
+        for key in sorted(filters)
+        for suffix in ("clean=", "process=", "required=false")
+        for option in ("-c", f"{key}.{suffix}")
+    ]
+    listing = _git(
+        git,
+        root,
+        *disabled,
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--no-renames",
+        "--untracked-files=all",
+        "--ignore-submodules=all",
+        "--",
+        ".",
+    )
+    prefix = root.relative_to(repository)
+    paths = set()
+    for entry in listing.split(b"\0"):
+        if not entry:
+            continue
+        if len(entry) < 4 or entry[2:3] != b" ":
+            raise DiscoveryError("Git returned an unexpected changed-file listing.")
+        if b"D" in entry[:2] or entry[:2] == b"!!":
+            continue
+        path = Path(os.fsdecode(entry[3:]))
+        if path.is_relative_to(prefix):
+            paths.add(path.relative_to(prefix))
+    return paths
 
 
 def _git(git: str, root: Path, *arguments: str) -> bytes:
