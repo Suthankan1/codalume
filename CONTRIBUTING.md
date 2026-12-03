@@ -146,6 +146,7 @@ Please keep contributions focused and reviewable.
 - Run the relevant checks locally and include their results in the pull request description.
 - Avoid unrelated formatting or refactoring changes.
 - Do not commit credentials, tokens, private source code, generated build output, or local environment files.
+- Keep private project notes and vault paths out of public commits, issues, and pull requests. Put contributor-facing decisions and reproducible evidence in the repository using examples that are safe to share publicly.
 
 ## Design principles
 

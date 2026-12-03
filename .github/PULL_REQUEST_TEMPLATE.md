@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- Describe what this pull request changes and why. -->
+<!-- Describe what this pull request changes and why. For a bug fix, summarize the previous and expected behavior. -->
 
 ## Related issue
 
