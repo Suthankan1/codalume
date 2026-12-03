@@ -5,8 +5,8 @@ Thank you for your interest in contributing to Codalume!
 Codalume is an open-source, local-first project for code readability and
 consistency. The alpha CLI discovers and checks formatting in supported
 languages, runs Python lint and readability, and offers isolated Biome lint
-for JavaScript and TypeScript. Go parameter counts require the optional
-helper. The CLI previews formatting and safe Python fixes and can apply
+for JavaScript and TypeScript. Go structural readability checks require the optional helper. JavaScript and
+TypeScript also offer opt-in cognitive complexity checks. The CLI previews formatting and safe Python fixes and can apply
 them through explicit write mode. The [language support table](README.md#language-support)
 shows the available checks for each language.
 
@@ -24,6 +24,31 @@ You can help by:
 
 Questions and design discussions are welcome. Please search existing issues before opening a new one.
 
+## Finding and claiming work
+
+Start with the [zero-configuration roadmap](docs/roadmap.md) or the
+[open issues](https://github.com/Suthankan1/codalume/issues). Each roadmap
+issue describes scope, acceptance criteria, dependencies, tests, and suggested
+experience. A dependency is not complete merely because an issue exists.
+
+1. Check whether an issue is open, has an active claimant or PR, and has any
+   unresolved prerequisites. Read related issues and existing implementation.
+2. Comment with a concise proposed approach, expected files, test plan, and
+   any questions. Wait for maintainer agreement for roadmap implementation or
+   security-sensitive work; this avoids parallel duplicate PRs.
+3. Use a fork if you do not have write access. Create a topic branch from the
+   latest upstream `main` and keep unrelated changes out of the branch.
+4. Open a draft PR early if design feedback is useful. Link the issue; use a
+   closing keyword only when its acceptance criteria are fully addressed.
+5. Report exact checks, tool versions and platforms tested, skips and limitations.
+   Do not imply that passing on one platform establishes support elsewhere.
+
+Small documentation corrections do not require a claim. If you can no longer
+work on a claimed issue, leave an update so another contributor can take it.
+Maintainers decide whether an issue is ready, and review is not a guarantee of
+merge. New contributors can start with documentation, tests, or small agreed
+changes; security-sensitive tasks require maintainer review.
+
 ## Local development setup
 
 ### Requirements
@@ -37,6 +62,16 @@ Questions and design discussions are welcome. Please search existing issues befo
 git clone https://github.com/Suthankan1/codalume.git
 cd codalume
 uv sync --locked --all-groups
+```
+
+If contributing from a fork, clone your fork instead and add the upstream
+repository as a remote. Before starting a new change, fetch upstream and
+branch from its current `main`:
+
+```bash
+git remote add upstream https://github.com/Suthankan1/codalume.git
+git fetch upstream
+git switch -c docs/short-description upstream/main
 ```
 
 Run `uv lock` when changing dependency declarations and commit the updated lockfile with the change.
@@ -77,9 +112,11 @@ isolated environment and repeat with each version you want to verify.
 uv run --isolated --locked --python 3.15 pytest
 ```
 
-Local verification on arm64 macOS used CPython 3.11.18, 3.12.14, 3.13.5,
-3.14.7, and 3.15.2. Each suite passed 81 tests with six skips for unavailable
-Google Java Format and CSharpier tooling.
+Historical local test counts are not a current quality gate. Report the actual
+results and skips for the commit under review. Missing native tools are not a
+passing integration test; report skipped coverage explicitly. See the
+[alpha.3 manual acceptance record](docs/alpha3-manual-acceptance.md) for the
+scope of the separate published-wheel smoke test.
 
 To measure Ruff startup and discovery on disposable repositories, run the
 [opt-in Ruff benchmark](docs/ruff-performance.md).
@@ -134,6 +171,17 @@ Contributions should support the project's intended direction:
   still own invocation, isolation, and version checks.
 - Keep AI integrations optional; never make an LLM a requirement for core functionality.
 - Avoid unnecessary network access, telemetry, and source-code uploads.
+
+### Managed tools and editor work (planned)
+
+Read [the proposed DX architecture](docs/zero-configuration-dx.md) before
+implementing a roadmap task. Keep existing `check`, `format`, `fix`, `audit`,
+`readability`, `scan`, and `doctor` contracts intact. Downloads require explicit
+user intent and pinned, reviewed artifacts; no arbitrary repository-controlled
+URLs, scripts, or global environment changes. Do not claim a skipped language
+is clean. Add controlled failure-path tests and document offline and platform
+limitations. Editor work must respect workspace trust, stale-buffer protection,
+keyboard accessibility, and explicit write approval.
 
 ## AI-assisted contributions
 

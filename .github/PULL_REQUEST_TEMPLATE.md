@@ -4,7 +4,7 @@
 
 ## Related issue
 
-<!-- Link the related issue, or write "Not applicable". -->
+<!-- Link the issue and prerequisite work, or write "Not applicable". Use a closing keyword only if all acceptance criteria are met. -->
 
 ## Type of change
 
@@ -20,11 +20,15 @@
 
 ## Testing
 
-<!-- List the commands/checks you ran and summarize the results. If tests are not applicable or the project does not yet provide the relevant tooling, explain why. -->
+<!-- List exact commands, results, OS/architecture, relevant tool versions, skips, and tests not run. Include a minimal reproduction or fixture when applicable. -->
+
+## Compatibility and safety
+
+<!-- Describe CLI/output compatibility, filesystem/network side effects, trust/consent, and platform limitations. State "Not applicable" with a reason if none. -->
 
 ## Contributor checklist
 
-- [ ] I have read the [Contributing Guide](../blob/main/CONTRIBUTING.md).
+- [ ] I have read the [Contributing Guide](https://github.com/Suthankan1/codalume/blob/main/CONTRIBUTING.md).
 - [ ] This pull request is focused on one logical change.
 - [ ] I have added or updated tests where appropriate.
 - [ ] I have run the relevant checks, or explained why they could not be run.
