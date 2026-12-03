@@ -29,6 +29,7 @@ async function smoke(candidate, baseline, output) {
       await fs.writeFile(path.join(directory, "User", "settings.json"), JSON.stringify({
         "security.workspace.trust.enabled": true, "security.workspace.trust.startupPrompt": "never",
         "telemetry.telemetryLevel": "off", "update.mode": "none", "extensions.autoUpdate": false,
+        "chat.disableAIFeatures": true,
       }));
       return directory;
     }
@@ -45,6 +46,7 @@ async function smoke(candidate, baseline, output) {
     };
     const extensionVersion = path.basename(candidate).split("-")[1];
     assert.match(extensionVersion, /^\d+\.\d+\.\d+$/);
+    console.log("Check clean VSIX install and candidate upgrade.");
     await cli("--install-extension", baseline);
     await verifyInstalled("0.0.9");
     await cli("--install-extension", candidate, "--force");
@@ -57,13 +59,16 @@ async function smoke(candidate, baseline, output) {
         "--disable-telemetry", "--skip-welcome", "--skip-release-notes", "--password-store=basic",
         "--no-sandbox", "--disable-gpu-sandbox", `--extensionDevelopmentPath=${fixture}`,
         `--extensionTestsPath=${path.join(fixture, "index.cjs")}`];
+      if (process.platform === "darwin") args.push("--use-mock-keychain");
       if (trusted) args.push("--disable-workspace-trust");
+      console.log(`Check ${trusted ? "trusted analysis" : "Restricted Mode"} in installed VS Code.`);
       // vscode-test's runTests always disables Workspace Trust.
       execFileSync(binary, args, { stdio: "inherit", timeout: 120_000,
         env: { ...env, CODALUME_VSIX_EVIDENCE: resultPath, CODALUME_VSIX_VERSION: extensionVersion,
           CODALUME_VSIX_TRUSTED: String(trusted) } });
       evidence.push(JSON.parse(await fs.readFile(resultPath, "utf8")));
     }
+    console.log("Check extension uninstall.");
     await cli("--uninstall-extension", "codalume.codalume");
     await verifyInstalled(undefined);
     await fs.writeFile(output, JSON.stringify({ install: true, upgrade: true, uninstall: true, evidence }, null, 2) + "\n");
