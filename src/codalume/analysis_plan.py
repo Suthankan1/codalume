@@ -13,7 +13,7 @@ from codalume.managed_resolution import (
     resolve_managed_tool,
     trusted_path_tool,
 )
-from codalume.policy import CheckMode, PlannedCheck, PolicyError, load_policy, parse_cli_plan
+from codalume.policy import CheckMode, PlannedCheck, PolicyError, default_plan, load_policy
 from codalume.project_setup import ToolReadiness
 
 _CHECK_TOOL = {
@@ -72,16 +72,11 @@ def plan_analysis(
     if use_policy and selectors is not None:
         raise PolicyError("Choose either --policy or --language.")
     selected, unsupported = _languages(selectors)
-    observed = {language_of(path) for path in sources.files}
     if use_policy:
+        observed = {language_of(path) for path in sources.files}
         checks = [check for check in load_policy(sources) if check.language in observed]
     else:
-        languages = [
-            language.value
-            for language in Language
-            if language in observed and (selected is None or language in selected)
-        ]
-        checks = list(parse_cli_plan(languages)) if languages else []
+        checks = default_plan(sources, selected=selected)
 
     root = sources.repository or sources.root
     resolved: dict[str, ToolResolution] = {}

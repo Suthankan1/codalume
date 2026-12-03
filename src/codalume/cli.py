@@ -38,7 +38,7 @@ from codalume.managed_setup import (
     prepare_tool,
     require_analysis_tool,
 )
-from codalume.policy import PolicyError, load_policy, parse_cli_plan
+from codalume.policy import PolicyError, load_policy, parse_cli_plan, preview_policy
 from codalume.project_setup import (
     Operation,
     ToolReadiness,
@@ -386,6 +386,20 @@ def _report_analysis(
         typer.echo(f"Analysis {result.outcome}. {len(result.diagnostics)} findings.")
     if result.exit_code:
         raise typer.Exit(result.exit_code)
+
+
+@app.command()
+def policy(
+    path: Annotated[
+        Path, typer.Argument(help="Repository or directory for the shared policy.")
+    ] = Path("."),
+) -> None:
+    """Preview a shared audit policy for the detected languages."""
+    try:
+        typer.echo(preview_policy(_sources(path, trusted_tools=True)), nl=False)
+    except PolicyError as error:
+        typer.echo(f"codalume: {error}", err=True)
+        raise typer.Exit(2) from error
 
 
 @app.command()

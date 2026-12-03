@@ -28,6 +28,19 @@ Read only the scoped file using the existing guarded source reader with a
 16 KiB policy limit. A missing file, symlink, malformed TOML, or validation
 error fails the explicit policy request before running any native tools.
 
+Run `codalume policy .` from the repository root to preview TOML using the
+detected languages and their default check modes. For an ordinary directory,
+the selected directory is the policy root. Review the preview and save it
+to `.codalume.toml` in that root. The command prints to stdout, adds no file,
+and reports an error if a policy already occupies the path. Edit existing
+policies as normal project files and review those changes in your workflow.
+
+Interactive analysis and the default `analyze` command infer checks for the
+selected files. The default also adds built-in Python readability when it
+finds Python. Shared CI or editor actions can select the checked-in plan with
+`codalume analyze . --policy` or `codalume audit . --policy`. An explicit
+policy supplies only the listed checks.
+
 The dedicated file keeps audit selection independent of Python's existing
 `[tool.codalume.readability]` thresholds and their lookup rules. A CLI-only
 plan avoids configuration reads but makes shared editor and CI commands
