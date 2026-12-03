@@ -6,6 +6,15 @@ version. It requires a trusted local folder and does not download a core or
 look up a global `codalume` executable. The supported candidate targets are
 Linux x64 and arm64, macOS arm64, and Windows x64.
 
+Use **Codalume: Set Up Project Tools** in a trusted workspace. A single
+confirmation lists the pinned downloads needed by the detected languages.
+You can approve those downloads or use offline mode with cached tools.
+The progress notification can cancel a running setup. The Codalume output
+shows any unavailable scopes, with a message about how to retry.
+The desktop setup smoke reached ready with a verified cached Ruff, reported
+partial coverage with an empty cache in offline mode, and blocked setup in
+Restricted Mode without creating a managed cache.
+
 Build and test the TypeScript extension using Node.js 22 or newer.
 
 ```sh

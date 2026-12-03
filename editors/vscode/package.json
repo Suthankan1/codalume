@@ -17,11 +17,14 @@
     }
   },
   "contributes": {
-    "commands": [{ "command": "codalume.status", "title": "Codalume: Check Core Status" }]
+    "commands": [
+      { "command": "codalume.status", "title": "Codalume: Check Core Status" },
+      { "command": "codalume.setup", "title": "Codalume: Set Up Project Tools" }
+    ]
   },
   "scripts": {
     "compile": "tsc -p tsconfig.json",
-    "test": "npm run compile && node --test test/core.test.cjs"
+    "test": "npm run compile && node --test test/core.test.cjs test/setup.test.cjs"
   },
   "devDependencies": {
     "@types/node": "22.19.0",

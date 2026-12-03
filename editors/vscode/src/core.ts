@@ -1,8 +1,8 @@
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, opendir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { invokeCore } from "./process";
 
 const maxManifestBytes = 2 * 1024 * 1024;
 const maxCoreBytes = 256 * 1024 * 1024;
@@ -20,6 +20,10 @@ type FailureState = "untrusted" | "unsupported" | "missing" | "damaged" | "faile
 export type CoreStatus =
   | { state: "ready"; target: CoreTarget; version: string; message: string }
   | { state: FailureState; message: string };
+
+export type CoreResolution =
+  | (Extract<CoreStatus, { state: "ready" }> & { executable: string })
+  | Extract<CoreStatus, { state: FailureState }>;
 
 export interface CoreEnvironment {
   readonly extensionPath: string;
@@ -153,46 +157,15 @@ async function verifyTree(root: string, files: Map<string, CoreFile>): Promise<v
   if (files.size) throw new Error("The core bundle is incomplete.");
 }
 
-export function runVersion(executable: string, workspacePath: string, timeoutMs = 15_000): Promise<string> {
-  return new Promise((resolveOutput, reject) => {
-    const approved = new Set(["HOME", "USERPROFILE", "SYSTEMROOT", "WINDIR", "LOCALAPPDATA", "TMP", "TEMP", "TMPDIR"]);
-    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => approved.has(name.toUpperCase())));
-    const child = spawn(executable, ["--version"], {
-      cwd: workspacePath,
-      env: { ...env, PATH: "", NO_COLOR: "1" },
-      shell: false,
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-    });
-    const stdout: Buffer[] = [];
-    let bytes = 0;
-    let hasStderr = false;
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new Error("The bundled core did not start in time."));
-    }, timeoutMs);
-    const collect = (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (bytes > 64 * 1024) {
-        clearTimeout(timer);
-        child.kill("SIGKILL");
-        reject(new Error("The bundled core exceeded its output limit."));
-        return false;
-      }
-      return true;
-    };
-    child.stdout.on("data", (chunk: Buffer) => { if (collect(chunk)) stdout.push(chunk); });
-    child.stderr.on("data", (chunk: Buffer) => { hasStderr = true; collect(chunk); });
-    child.once("error", (error) => { clearTimeout(timer); reject(error); });
-    child.once("close", (code) => {
-      clearTimeout(timer);
-      if (code !== 0 || hasStderr) reject(new Error("The bundled core could not start."));
-      else resolveOutput(Buffer.concat(stdout).toString("utf8").trim());
-    });
+export async function runVersion(executable: string, workspacePath: string, timeoutMs = 15_000): Promise<string> {
+  const result = await invokeCore(executable, ["--version"], workspacePath, {
+    timeoutMs, maxBytes: 64 * 1024, emptyPath: true,
   });
+  if (result.code !== 0 || result.stderr) throw new Error("The bundled core could not start.");
+  return result.stdout.trim();
 }
 
-export async function checkCore(environment: CoreEnvironment, probe = runVersion): Promise<CoreStatus> {
+export async function resolveCore(environment: CoreEnvironment, probe = runVersion): Promise<CoreResolution> {
   if (!environment.trusted) {
     return { state: "untrusted", message: "Trust this workspace before running Codalume." };
   }
@@ -226,13 +199,19 @@ export async function checkCore(environment: CoreEnvironment, probe = runVersion
   } catch {
     return { state: "damaged", message: "Reinstall Codalume to restore the bundled core." };
   }
+  const executable = join(root, executableName);
   try {
-    const launcher = join(root, executableName);
-    if (await probe(launcher, environment.workspacePath) !== `codalume ${pin.version}`) {
+    if (await probe(executable, environment.workspacePath) !== `codalume ${pin.version}`) {
       throw new Error("The core and extension versions do not match.");
     }
   } catch {
     return { state: "failed", message: "The verified Codalume core could not start or reported an unexpected version." };
   }
-  return { state: "ready", target, version: pin.version, message: `Codalume ${pin.version} is ready.` };
+  return { state: "ready", target, version: pin.version, executable, message: `Codalume ${pin.version} is ready.` };
+}
+
+export async function checkCore(environment: CoreEnvironment, probe = runVersion): Promise<CoreStatus> {
+  const result = await resolveCore(environment, probe);
+  if (result.state !== "ready") return result;
+  return { state: result.state, target: result.target, version: result.version, message: result.message };
 }
