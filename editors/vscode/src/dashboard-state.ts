@@ -3,6 +3,7 @@ import { Scope } from "./setup";
 
 export interface DashboardState {
   readonly state: string;
+  readonly scope?: "project" | "changed files";
   readonly coverage?: readonly Scope[];
   readonly omitted?: number;
   readonly published?: number;
@@ -31,15 +32,16 @@ export function describeFinding(code: string, path: string) {
 
 export function dashboardSummary(snapshot: DashboardState | undefined, count: number): string {
   if (!snapshot) return "Run your first analysis";
-  const { state, coverage, omitted, published } = snapshot;
+  const { state, coverage, omitted, published, scope } = snapshot;
+  const label = scope === "changed files" ? "Changed files · " : "";
   const findings = count === 1 ? "1 finding" : `${count} findings`;
-  if (state === "running") return "Analyzing project";
+  if (state === "running") return `Analyzing ${scope ?? "project"}`;
   const stale = Boolean(omitted) || count < (published ?? 0);
-  if (state === "partial") return `Partial · ${findings}${stale ? " shown" : ""}`;
+  if (state === "partial") return `${label}Partial · ${findings}${stale ? " shown" : ""}`;
   if (state === "cancelled") return "Analysis cancelled";
   if (state === "blocked") return "Checks unavailable. Review project setup";
   if (state !== "completed") return "Analysis unavailable";
-  if (stale) return `Stale · ${findings} shown`;
-  if (!coverage?.length) return "No supported source files found";
-  return `Complete · ${findings}`;
+  if (stale) return `${label}Stale · ${findings} shown`;
+  if (!coverage?.length) return `No supported ${scope === "changed files" ? "changed" : "source"} files found`;
+  return `${label}Complete · ${findings}`;
 }
