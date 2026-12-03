@@ -1,8 +1,9 @@
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { downloadAndUnzipVSCode, runTests, runVSCodeCommand } = require("@vscode/test-electron");
+const { downloadAndUnzipVSCode, runVSCodeCommand } = require("@vscode/test-electron");
 
 async function smoke(candidate, baseline, output) {
   const version = "1.149.0";
@@ -53,11 +54,13 @@ async function smoke(candidate, baseline, output) {
       const profilePath = await profile(trusted ? "trusted" : "restricted");
       const resultPath = path.join(root, `${trusted}.json`);
       const args = [workspace, "--extensions-dir", extensions, "--user-data-dir", profilePath,
-        "--disable-telemetry", "--skip-welcome", "--skip-release-notes", "--password-store=basic"];
+        "--disable-telemetry", "--skip-welcome", "--skip-release-notes", "--password-store=basic",
+        "--no-sandbox", "--disable-gpu-sandbox", `--extensionDevelopmentPath=${fixture}`,
+        `--extensionTestsPath=${path.join(fixture, "index.cjs")}`];
       if (trusted) args.push("--disable-workspace-trust");
-      await runTests({ vscodeExecutablePath: binary, extensionDevelopmentPath: fixture,
-        extensionTestsPath: path.join(fixture, "index.cjs"), launchArgs: args,
-        extensionTestsEnv: { ...env, CODALUME_VSIX_EVIDENCE: resultPath, CODALUME_VSIX_VERSION: extensionVersion,
+      // vscode-test's runTests always disables Workspace Trust.
+      execFileSync(binary, args, { stdio: "inherit", timeout: 120_000,
+        env: { ...env, CODALUME_VSIX_EVIDENCE: resultPath, CODALUME_VSIX_VERSION: extensionVersion,
           CODALUME_VSIX_TRUSTED: String(trusted) } });
       evidence.push(JSON.parse(await fs.readFile(resultPath, "utf8")));
     }
