@@ -128,7 +128,7 @@
     "google-java-format": {
       "version": "2.0.0",
       "license": "Apache-2.0",
-      "runtime": "native-or-jdk",
+      "runtime": "native-image",
       "artifacts": {
         "linux-x64": {
           "name": "google-java-format_linux-x86-64",

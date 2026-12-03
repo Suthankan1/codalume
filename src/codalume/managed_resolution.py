@@ -85,7 +85,9 @@ def _version(path: Path, tool: str, root: Path) -> str:
     except (OSError, ToolOutputError, ValueError):
         raise _CandidateError(f"The {tool} version probe could not run.") from None
     report, unexpected = (
-        (result.stderr, result.stdout) if tool == "google-java-format" else (result.stdout, result.stderr)
+        (result.stderr, result.stdout)
+        if tool == "google-java-format"
+        else (result.stdout, result.stderr)
     )
     if result.returncode or unexpected or len(report) > 256:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")

@@ -1,0 +1,49 @@
+name: Managed Java smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/managed-java-smoke.yml
+      - scripts/smoke_managed_java.py
+      - src/codalume/managed_artifacts_v1.json
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/managed-java-smoke.yml
+      - scripts/smoke_managed_java.py
+      - src/codalume/managed_artifacts_v1.json
+
+permissions:
+  contents: read
+
+jobs:
+  java-native:
+    name: Managed Java (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target: linux-x64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+          - runner: macos-latest
+            target: macos-arm64
+          - runner: windows-latest
+            target: windows-x64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.15"
+          python-version: "3.11"
+          enable-cache: true
+      - name: Verify approved acquisition and format parity
+        run: uv run --locked python scripts/smoke_managed_java.py ${{ matrix.target }}

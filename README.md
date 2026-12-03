@@ -330,6 +330,8 @@ checks. Formatter errors return status 2. Python is still the default for
 
 ### Format Java code
 
+Development builds also support [explicit native Java setup](docs/managed-java.md).
+
 ```bash
 codalume format [PATH] --language java
 codalume format [PATH] --language java --diff

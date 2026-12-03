@@ -164,12 +164,19 @@ IsolatedOption = Annotated[
     bool, typer.Option("--isolated", help="Ignore Ruff configuration files.")
 ]
 ManagedOption = Annotated[
-    bool, typer.Option("--managed", help="Use verified cached Ruff for Python without downloading.")
+    bool, typer.Option("--managed", help="Use the verified tool cache without downloading.")
 ]
 
 
 class ManagedToolName(StrEnum):
     ruff = "ruff"
+    google_java_format = "google-java-format"
+
+
+_MANAGED_TOOLS = {
+    Language.python: ManagedToolName.ruff,
+    Language.java: ManagedToolName.google_java_format,
+}
 
 
 @app.command()
@@ -199,10 +206,12 @@ def setup(
     typer.echo(f"{tool.value} {selection.version} ready.")
 
 
-def _managed_ruff(sources: SourceTree, managed: bool) -> Path | None:
-    if not managed or not sources.python_files:
+def _managed_executable(
+    sources: SourceTree, language: Language, tool: ManagedToolName | None
+) -> Path | None:
+    if tool is None or not sources.files_for(language):
         return None
-    return require_cached_tool("ruff", sources.repository or sources.root)
+    return require_cached_tool(tool.value, sources.repository or sources.root)
 
 
 @app.command()
@@ -231,8 +240,9 @@ def check(
     """Report lint or formatting findings for the selected language."""
     selected_language = Language(language)
     try:
-        if managed and selected_language != Language.python:
-            raise ManagedSetupError("--managed is currently available for Python.")
+        tool = _MANAGED_TOOLS.get(selected_language) if managed else None
+        if managed and tool is None:
+            raise ManagedSetupError("--managed is currently available for Python and Java.")
         if lint_rules and (selected_language not in BIOME_LANGUAGES or not isolated):
             raise BiomeError(
                 "Use --lint --isolated with --language javascript or --language typescript."
@@ -252,7 +262,7 @@ def check(
             isolated=isolated,
             lint_rules=lint_rules,
             utf16=output == ReportFormat.json_v2,
-            executable_path=_managed_ruff(sources, managed),
+            executable_path=_managed_executable(sources, selected_language, tool),
         )
     except (
         BiomeError,
@@ -356,8 +366,9 @@ def _edit(
         typer.echo("codalume: Choose one of --diff and --write.", err=True)
         raise typer.Exit(2)
     try:
-        if managed and language != Language.python:
-            raise ManagedSetupError("--managed is currently available for Python.")
+        tool = _MANAGED_TOOLS.get(language) if managed else None
+        if managed and tool is None:
+            raise ManagedSetupError("--managed is currently available for Python and Java.")
         if isolated and language != Language.python and language not in BIOME_LANGUAGES:
             raise SourceError(
                 "--isolated is only available for Python, JavaScript, and TypeScript formatting."
@@ -367,15 +378,18 @@ def _edit(
                 "Writing changes requires a platform with directory-descriptor support."
             )
         sources = _sources(path, trusted_tools=managed)
+        selected = _managed_executable(sources, language, tool)
         if language == Language.python:
             changes = propose_changes(
                 sources,
                 lint_fixes=lint_fixes,
                 isolated=isolated,
-                executable_path=_managed_ruff(sources, managed),
+                executable_path=selected,
             )
         else:
-            changes = propose_external_format(sources, language, isolated=isolated)
+            changes = propose_external_format(
+                sources, language, isolated=isolated, executable_path=selected
+            )
         if write:
             apply_changes(sources.root, changes)
     except (ExternalFormatError, ManagedSetupError, RuffError, SourceError) as exc:

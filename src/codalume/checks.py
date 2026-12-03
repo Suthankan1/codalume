@@ -25,18 +25,14 @@ def run_check(
     executable_path: Path | None = None,
 ) -> tuple[list[Diagnostic], str]:
     """Return findings and the empty-report message for a validated check."""
+    selection = {} if executable_path is None else {"executable_path": executable_path}
     if lint_rules:
-        return lint_biome(sources, language, utf16=utf16), "No Biome lint findings."
+        return lint_biome(sources, language, utf16=utf16, **selection), "No Biome lint findings."
     if language == Language.python:
-        if executable_path is not None:
-            return (
-                lint(sources, isolated=isolated, utf16=utf16, executable_path=executable_path),
-                "No lint findings.",
-            )
-        return lint(sources, isolated=isolated, utf16=utf16), "No lint findings."
+        return lint(sources, isolated=isolated, utf16=utf16, **selection), "No lint findings."
 
     name = _FORMAT_LANGUAGE_NAMES.get(language, language.value.capitalize())
     return (
-        check_external_format(sources, language, isolated=isolated),
+        check_external_format(sources, language, isolated=isolated, **selection),
         f"No {name} formatting findings.",
     )

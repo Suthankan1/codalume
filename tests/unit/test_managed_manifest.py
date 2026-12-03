@@ -34,7 +34,10 @@ def test_java_manifest_only_approves_native_release_targets() -> None:
         ManagedTarget.windows_x64,
     }
     assert java.version == "2.0.0" and java.deferred_reason
-    assert all(asset.format == "raw" and asset.binary_sha256 == asset.sha256 for asset in java.artifacts.values())
+    assert all(
+        asset.format == "raw" and asset.binary_sha256 == asset.sha256
+        for asset in java.artifacts.values()
+    )
 
 
 def test_manifest_does_not_read_repository_configuration(
