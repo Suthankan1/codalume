@@ -11,10 +11,9 @@ Codalume is an open-source, local-first tool for improving code readability and 
 Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Codalume's
 first public alpha is available from [GitHub Releases][alpha-release].
 
-```bash
-wheel="https://github.com/Suthankan1/codalume/releases/download/v0.1.0-alpha.3/codalume_cli-0.1.0a3-py3-none-any.whl"
-uv tool install "$wheel"
-uv tool install 'ruff==0.17.6'
+```text
+uv tool install https://github.com/Suthankan1/codalume/releases/download/v0.1.0-alpha.3/codalume_cli-0.1.0a3-py3-none-any.whl
+uv tool install ruff==0.17.6
 ```
 
 Add uv's tool directory to PATH if uv prompts you to do so. Ruff is used by

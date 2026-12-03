@@ -3,8 +3,14 @@
 The public alpha uses Git tag `v0.1.0-alpha.3` and Python version `0.1.0a3`.
 Download the archives and `SHA256SUMS` from the
 [GitHub pre-release](https://github.com/Suthankan1/codalume/releases/tag/v0.1.0-alpha.3).
-In the download directory, run `shasum -a 256 -c SHA256SUMS` before
-installing the wheel or source distribution.
+In the download directory, run `shasum -a 256 -c SHA256SUMS` on macOS or
+Linux before installing the wheel or source distribution. In Windows
+PowerShell, compare the two hashes with their entries in `SHA256SUMS`.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -Path .\codalume_cli-0.1.0a3-py3-none-any.whl, .\codalume_cli-0.1.0a3.tar.gz
+Get-Content .\SHA256SUMS
+```
 
 Build from a clean checkout of the intended tag revision. Include the
 full commit SHA, the Actions run for that SHA, and both archive checksums.
