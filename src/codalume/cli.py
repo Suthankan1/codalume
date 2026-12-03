@@ -2,6 +2,7 @@ import json
 from collections import defaultdict
 from dataclasses import asdict
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 
@@ -49,12 +50,13 @@ from codalume.readability import ReadabilityError, analyze, load_limits
 from codalume.ruff_adapter import RuffError, propose_changes
 from codalume.source_edit import apply_changes, supports_write, unified_patch
 from codalume.source_io import SourceError
+from codalume.terminal_menu import choose_actions, interactive_terminal
 
 app = typer.Typer(
     name="codalume",
     help="Local-first, repository-aware code readability and consistency checks.",
     add_completion=False,
-    no_args_is_help=True,
+    invoke_without_command=True,
 )
 
 
@@ -66,6 +68,7 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     version: Annotated[
         bool,
         typer.Option(
@@ -77,6 +80,34 @@ def main(
     ] = False,
 ) -> None:
     """Codalume: illuminate your code."""
+    if ctx.invoked_subcommand is not None:
+        return
+    if not interactive_terminal():
+        help_text = ctx.get_help()
+        if help_text:
+            typer.echo(help_text)
+        raise typer.Exit(2)
+    choose_actions(
+        "Codalume",
+        (
+            ("Analyze the workspace", analyze_project),
+            ("Set up tools", setup),
+            ("Review Python previews", _review_menu),
+            ("Show tool status", status),
+        ),
+        back="Exit",
+    )
+
+
+def _review_menu() -> None:
+    choose_actions(
+        "Review Python changes",
+        (
+            ("Preview formatting", partial(format_sources, diff=True, isolated=True, managed=True)),
+            ("Preview safe lint fixes", partial(fix, diff=True, isolated=True, managed=True)),
+        ),
+        back="Back",
+    )
 
 
 def _display(value: str) -> str:

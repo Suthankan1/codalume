@@ -25,6 +25,7 @@ page to verify them. See the [build and verification guide](docs/release.md).
 
 Development builds support [project-scoped setup and cache readiness](docs/project-setup.md).
 They also offer [unified read-only analysis](docs/analysis-plan.md).
+Run `codalume` in a terminal to use the [interactive menu](docs/interactive-cli.md).
 
 From the directory you want to inspect:
 
