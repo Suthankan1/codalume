@@ -169,9 +169,42 @@
     "codalume-go-readability": {
       "version": "0.1.0a3",
       "license": "Apache-2.0",
-      "runtime": "go-source-build",
-      "artifacts": {},
-      "deferred_reason": "Build the helper from the matching Codalume source archive."
+      "runtime": "standalone",
+      "artifacts": {
+        "linux-x64": {
+          "name": "codalume-go-readability-0.1.0a3-afc32e259f38-linux-x64.zip",
+          "url": "https://github.com/Suthankan1/codalume/releases/download/go-helper-v0.1.0-alpha.3/codalume-go-readability-0.1.0a3-afc32e259f38-linux-x64.zip",
+          "sha256": "918fc80f4d9500d596ff9fdd337e3cecb1ff1978d9c765f5c248aff5e0f91926",
+          "size": 1981290,
+          "format": "go-helper-zip",
+          "binary_sha256": "67a41cdce436cae99bb8143418de031976a4cb64bf8c3cdd357bb80d9b91faa7"
+        },
+        "linux-arm64": {
+          "name": "codalume-go-readability-0.1.0a3-afc32e259f38-linux-arm64.zip",
+          "url": "https://github.com/Suthankan1/codalume/releases/download/go-helper-v0.1.0-alpha.3/codalume-go-readability-0.1.0a3-afc32e259f38-linux-arm64.zip",
+          "sha256": "194bcd3d990cd47e3aeddbac510c9475227f959b73e7a311735b8e668e9a5a8a",
+          "size": 1824602,
+          "format": "go-helper-zip",
+          "binary_sha256": "af19de9d0cfc3062657db057ba0fd852342feb68a8f9e7b512a446563a59f2b3"
+        },
+        "macos-arm64": {
+          "name": "codalume-go-readability-0.1.0a3-afc32e259f38-macos-arm64.zip",
+          "url": "https://github.com/Suthankan1/codalume/releases/download/go-helper-v0.1.0-alpha.3/codalume-go-readability-0.1.0a3-afc32e259f38-macos-arm64.zip",
+          "sha256": "32574e58d40132a3dcd9510b5aa33aa7944564ff8d5e9d7ac14bdf80c711cb99",
+          "size": 1914726,
+          "format": "go-helper-zip",
+          "binary_sha256": "3b965fd3168df9d53575149d3ee6349dce4a7b14c9ed6aec750ee6b55c8db62e"
+        },
+        "windows-x64": {
+          "name": "codalume-go-readability-0.1.0a3-afc32e259f38-windows-x64.zip",
+          "url": "https://github.com/Suthankan1/codalume/releases/download/go-helper-v0.1.0-alpha.3/codalume-go-readability-0.1.0a3-afc32e259f38-windows-x64.zip",
+          "sha256": "e2b959da6082bcb31169023f3132fe33219aaf91b838e9cc7b924f2a81c48122",
+          "size": 2018111,
+          "format": "go-helper-zip",
+          "binary_sha256": "e6e33e301832b3f3a2bada357ffe55c7939810da302cb1dfbec083bed9e3fe3f"
+        }
+      },
+      "deferred_reason": "Use a helper built from the matching Codalume source on targets without a verified prebuilt archive."
     },
     "google-java-format": {
       "version": "2.0.0",

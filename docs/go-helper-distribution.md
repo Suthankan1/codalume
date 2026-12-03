@@ -5,6 +5,26 @@ Go standard library. The source distribution includes
 `tools/codalume-go-readability/main.go` and its tests. The Python wheel
 remains platform-independent and contains no native helper.
 
+## Use a verified prebuilt helper
+
+The [helper-only prerelease](https://github.com/Suthankan1/codalume/releases/tag/go-helper-v0.1.0-alpha.3)
+contains Linux x64 and arm64, macOS arm64, and Windows x64 helpers built
+from the exact Codalume Alpha 3 release source. Verify the SHA-256 sidecar
+and put the extracted executable in a trusted directory on PATH to use it
+with the original Alpha 3 CLI.
+
+Development builds can verify the pinned archive and cache its native
+executable directly. Approve setup once, then run readability offline.
+
+```sh
+codalume setup . --tool codalume-go-readability --yes
+codalume readability . --language go --managed --max-function-lines 40 --max-nesting 3
+```
+
+Managed readability verifies the cached helper independently of `gofmt`.
+Neither a Go SDK nor a compiler is needed to use the prebuilt helper.
+macOS x64 and Windows arm64 retain the source-build option below.
+
 ## Install from a matching source archive
 
 Extract the source archive into a directory you trust. From its root, run
@@ -34,17 +54,6 @@ reported GO002, GO003, and GO004 from the same fixture and exited 1.
 The previous parameter-only CLI used the new helper successfully.
 The new CLI also used the previous v1 helper for parameter counts.
 Both combinations emitted byte-identical parameter diagnostics.
-
-## Recommendation
-
-Keep the build-from-source workflow for the alpha. It requires a local
-Go toolchain only for users who want Go readability, and links the
-helper's provenance to the selected Codalume source revision. Prebuilt
-assets would remove that user prerequisite but add a release matrix,
-per-platform runtime testing, verification of checksums and provenance,
-and an additional distribution surface. Reconsider binaries when there
-is a maintained release process and a demonstrated installation need.
-Keep acquisition and updates explicit.
 
 ## Prebuilt candidate verification
 

@@ -467,6 +467,18 @@ Readability uses the same JSON schema and exit statuses as `check`.
 
 ### Review Go parameter counts
 
+Development builds can use the pinned Go readability helper independently
+from `gofmt`. Setup requires explicit approval on a supported platform.
+
+```sh
+codalume setup . --tool codalume-go-readability --yes
+codalume readability . --language go --managed --max-parameters 6
+```
+
+The [helper-only Alpha 3 prerelease](https://github.com/Suthankan1/codalume/releases/tag/go-helper-v0.1.0-alpha.3)
+also provides verified archives for users of the original Alpha 3 CLI.
+See the [Go helper installation guide](docs/go-helper-distribution.md).
+
 Build the optional Go helper from the Codalume checkout with a local Go
 toolchain. The helper build was verified with Go 1.26.0. Put the resulting
 directory on `PATH`.

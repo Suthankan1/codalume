@@ -40,8 +40,16 @@ _JAVA_NATIVE_TARGETS = {
     ManagedTarget.windows_x64: "windows-x86-64.exe",
 }
 _GO_SYSTEM = {"linux": "linux", "macos": "darwin", "windows": "windows"}
+_GO_HELPER_TARGETS = frozenset(
+    {
+        ManagedTarget.linux_x64,
+        ManagedTarget.linux_arm64,
+        ManagedTarget.macos_arm64,
+        ManagedTarget.windows_x64,
+    }
+)
 
-ArtifactFormat = Literal["raw", "zip", "tar.gz", "go-sdk-zip", "go-sdk-tar.gz"]
+ArtifactFormat = Literal["raw", "zip", "tar.gz", "go-sdk-zip", "go-sdk-tar.gz", "go-helper-zip"]
 
 
 class ManagedManifestError(Exception):
@@ -108,6 +116,13 @@ def _release_asset(
         archive_format: ArtifactFormat = "go-sdk-zip" if os_id == "windows" else "go-sdk-tar.gz"
         name = f"go{version}.{go_os}-{go_arch}.{suffix}"
         return name, f"https://go.dev/dl/{name}", archive_format
+    if tool == "codalume-go-readability" and version == "0.1.0a3" and target in _GO_HELPER_TARGETS:
+        name = f"{tool}-{version}-afc32e259f38-{target}.zip"
+        return (
+            name,
+            f"https://github.com/Suthankan1/codalume/releases/download/go-helper-v0.1.0-alpha.3/{name}",
+            "go-helper-zip",
+        )
     raise ManagedManifestError(f"No approved upstream artifact source for {tool}.")
 
 

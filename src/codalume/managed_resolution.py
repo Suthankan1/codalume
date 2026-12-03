@@ -31,6 +31,7 @@ _VERSION_REPORT = {
     "csharpier": re.compile(rb"([0-9]+\.[0-9]+\.[0-9]+)"),
 }
 _PROBE_ENV = frozenset({"SYSTEMROOT", "WINDIR"})
+_CACHE_DIGEST_TOOLS = frozenset({"gofmt", "codalume-go-readability"})
 
 
 @dataclass(frozen=True)
@@ -191,8 +192,10 @@ def _cache_resolution(
         if installed is None:
             raise ManagedCacheError(f"Verified {tool} {expected} is missing. Run approved setup.")
         path = _local_candidate(installed, root, root)
-        # The installed gofmt digest identifies its toolchain without a separate go executable.
-        version = expected if tool == "gofmt" else _compatible(path, tool, expected, root)
+        # A pinned executable digest identifies artifacts without a standalone version probe.
+        version = (
+            expected if tool in _CACHE_DIGEST_TOOLS else _compatible(path, tool, expected, root)
+        )
     except (_CandidateError, ManagedCacheError) as error:
         return ToolResolution(None, None, None, f"{prior_reason}{error}")
     except OSError:
@@ -214,11 +217,11 @@ def resolve_managed_tool(
 ) -> ToolResolution:
     """Use a trusted override, then compatible PATH, then verified cache in managed mode."""
     record = load_managed_manifest().get(tool)
-    if tool not in _VERSION_REPORT or record is None:
+    if record is None or (tool not in _VERSION_REPORT and tool not in _CACHE_DIGEST_TOOLS):
         return ToolResolution(None, None, None, "This tool has no managed version probe.")
     workspace = workspace.absolute()
     root = workspace.resolve()
-    if pinned_only:
+    if pinned_only or tool == "codalume-go-readability":
         if override is not None:
             return ToolResolution(
                 None, None, None, "Pinned-only resolution cannot use an override."

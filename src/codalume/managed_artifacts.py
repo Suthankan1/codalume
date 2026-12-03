@@ -141,24 +141,35 @@ def _copy_bounded(source: BinaryIO, destination: Path, limit: int) -> int:
     return count
 
 
-def _extract_zip(archive: Path, binary: Path, member_name: str) -> None:
+def _extract_zip(
+    archive: Path, binary: Path, member_name: str, *, helper_bundle: bool = False
+) -> None:
     with zipfile.ZipFile(archive) as packed:
         entries = packed.infolist()
-        if len(entries) != 1:
+        expected = {member_name}
+        if helper_bundle:
+            expected.update(("metadata.json", "LICENSE-Codalume.txt", "LICENSE-Go.txt"))
+        if len(entries) != len(expected):
+            member_kind = "entries" if helper_bundle else "executable"
             raise ManagedArtifactError(
-                "The tool archive must contain only the expected executable."
+                f"The tool archive must contain only the expected {member_kind}."
             )
-        (entry,) = entries
-        mode = stat.S_IFMT(entry.external_attr >> 16)
-        if (
-            entry.orig_filename != member_name
-            or entry.is_dir()
-            or mode not in (0, stat.S_IFREG)
-            or entry.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
-            or entry.flag_bits & 1
-            or not 0 < entry.file_size <= _MAX_EXPANDED_BYTES
-        ):
+        if {entry.orig_filename for entry in entries} != expected:
             raise ManagedArtifactError("The tool archive contains an unsafe or unexpected entry.")
+        for entry in entries:
+            mode = stat.S_IFMT(entry.external_attr >> 16)
+            limit = _MAX_EXPANDED_BYTES if entry.orig_filename == member_name else 64 * 1024
+            if (
+                entry.is_dir()
+                or mode not in (0, stat.S_IFREG)
+                or entry.external_attr & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or entry.flag_bits & 1
+                or not 0 < entry.file_size <= limit
+            ):
+                raise ManagedArtifactError(
+                    "The tool archive contains an unsafe or unexpected entry."
+                )
+        entry = packed.getinfo(member_name)
         with packed.open(entry) as source:
             if _copy_bounded(source, binary, entry.file_size) != entry.file_size:
                 raise ManagedArtifactError("The archived executable size is inconsistent.")
@@ -273,8 +284,10 @@ def _stage(artifact: ApprovedArtifact, directory: Path, executable: str) -> Path
     _download(artifact, archive)
     binary = directory / "binary.partial"
     try:
-        if artifact.format == "zip":
-            _extract_zip(archive, binary, executable)
+        if artifact.format in {"zip", "go-helper-zip"}:
+            _extract_zip(
+                archive, binary, executable, helper_bundle=artifact.format == "go-helper-zip"
+            )
         elif artifact.format == "tar.gz":
             _extract_tar(archive, binary, artifact.name.removesuffix(".tar.gz"), executable)
         elif artifact.format == "go-sdk-zip":

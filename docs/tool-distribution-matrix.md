@@ -9,7 +9,7 @@ This design records the first managed-tool targets for [#136](https://github.com
 | Ruff | Direct | Direct | Direct | Direct | Direct | Direct |
 | Biome | Direct | Direct | Direct | Direct | Direct | Direct |
 | gofmt | Direct | Direct | Direct | Direct | Direct | Direct |
-| Go readability helper | Source | Source | Source | Source | Source | Source |
+| Go readability helper | Direct | Direct | Source | Direct | Direct | Source |
 | Google Java Format | Direct | Direct | Local | Direct | Direct | Local |
 | Terraform | Local | Local | Local | Local | Local | Local |
 | CSharpier | Local | Local | Local | Local | Local | Local |
@@ -35,7 +35,7 @@ compatibility still follows the current adapter contract.
 | Ruff | 0.17.6, standalone `ruff-{target}` archives for Apple Darwin, Linux GNU and Windows MSVC | Compare per-archive SHA-256 sidecars and record each chosen digest in the reviewed manifest. The wheel lock is separate from the standalone archives. [Pinned release](https://github.com/astral-sh/ruff/releases/tag/0.17.6) |
 | Biome | 2.6.9, standalone `biome-{platform}-{arch}` with `.exe` on Windows | Use the release asset SHA-256 metadata and reviewed manifest. The existing Linux x64 pin verifies the byte stream before running it. The isolated JSON reporter contract is version-specific. [Pinned release](https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%402.6.9) |
 | gofmt | Go 1.26.0 is the current CI baseline. Go publishes `gofmt` inside each matching SDK archive | Use the official archive SHA-256. Qualify the toolchain identified alongside `gofmt` because `gofmt` has no version flag. [Go archives](https://go.dev/dl/) |
-| Go readability helper | Helper built from the same Codalume release with Go 1.26.0 as the verified build baseline | Verify the Codalume source archive against its release SHA-256. Qualify future prebuilt helpers against the requested JSON protocol and attach platform digests and build provenance. [Source workflow](go-helper-distribution.md) |
+| Go readability helper | Alpha 3 helper built from release source with Go 1.26.0 | Verify archive and executable SHA-256, protocols 1–3, code provenance, and native CLI smoke. [Helper distribution](go-helper-distribution.md) |
 | Google Java Format | 2.0.0. Native upstream assets exist for Linux x64 and arm64, macOS arm64, and Windows x64. The all-deps JAR is a separate distribution path | Use the release asset SHA-256 metadata and review bundled Java/GraalVM notices before use. Linux x64 already has a CI digest. [Pinned release and artifacts](https://github.com/google/google-java-format/releases/tag/v2.0.0) |
 | Terraform | 1.16.3 local/CI baseline. Official platform ZIPs are candidates pending licensing review | Verify the official signed SHA256SUMS with an independently trusted HashiCorp key before pinning any selected digest. CI pins the Linux x64 ZIP for testing. [Pinned checksums and artifacts](https://releases.hashicorp.com/terraform/1.16.3/) |
 | CSharpier | 1.4.2 local/CI baseline. The NuGet `DotnetTool` package includes `net10.0` and `net11.0` tool targets | Pin the package digest separately from whichever .NET SDK or runtime is selected. The existing CI pin covers the exact package and uses a local NuGet source for installation. [Package metadata](https://www.nuget.org/packages/CSharpier/1.4.2) |
@@ -58,11 +58,9 @@ time. An absent digest or unknown target prevents managed acquisition.
   [Biome Apache license](https://github.com/biomejs/biome/blob/%40biomejs%2Fbiome%402.6.9/LICENSE-APACHE)
 - **Go.** Prefer a compatible local `gofmt`. The approved download uses
   the verified official SDK archive and retains only `gofmt` in the
-  private tool cache. The source-built Go helper
-  uses the standard library and can run without an installed Go SDK after
-  compilation. Prebuilt helper release assets are deferred to [#145](https://github.com/Suthankan1/codalume/issues/145).
-  Codalume's Apache-2.0 license and applicable Go BSD notices need to
-  accompany any approved redistribution. [Go license](https://go.dev/LICENSE)
+  private tool cache. The Go helper is managed separately. The matching
+  version, protocol, Codalume Apache-2.0 license, and Go BSD notice are
+  included with prebuilt helpers. [Go license](https://go.dev/LICENSE)
 - **Google Java Format.** Prefer an available native executable to avoid
   managing a JDK per installation. The 2.0.0 JAR requires a JDK of at least
   Java 21. A single JAR with a compatible local JDK is a possible fallback

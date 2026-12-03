@@ -21,7 +21,7 @@ def test_packaged_manifest_covers_every_managed_target() -> None:
     assert all(
         not tool.artifacts and tool.deferred_reason
         for name, tool in tools.items()
-        if name not in {"ruff", "biome", "google-java-format", "gofmt"}
+        if name not in {"ruff", "biome", "google-java-format", "gofmt", "codalume-go-readability"}
     )
 
 
@@ -50,6 +50,21 @@ def test_go_manifest_pins_archive_and_executable_for_each_target() -> None:
         assert artifact.format == (
             "go-sdk-zip" if target.startswith("windows") else "go-sdk-tar.gz"
         )
+
+
+def test_go_readability_manifest_pins_only_native_verified_release_targets() -> None:
+    helper = load_managed_manifest()["codalume-go-readability"]
+    assert helper.version == "0.1.0a3" and helper.deferred_reason
+    assert set(helper.artifacts) == {
+        ManagedTarget.linux_x64,
+        ManagedTarget.linux_arm64,
+        ManagedTarget.macos_arm64,
+        ManagedTarget.windows_x64,
+    }
+    for target, artifact in helper.artifacts.items():
+        assert artifact.format == "go-helper-zip" and artifact.sha256 != artifact.binary_sha256
+        assert artifact.name == f"codalume-go-readability-0.1.0a3-afc32e259f38-{target}.zip"
+        assert "/go-helper-v0.1.0-alpha.3/" in artifact.url
 
 
 def test_manifest_does_not_read_repository_configuration(
