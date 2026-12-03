@@ -45,6 +45,13 @@ with the local executables listed in the [support table](../README.md#language-s
 Record the verified Python and tool versions and the test totals. See the
 [changelog](../CHANGELOG.md) for the candidate's scope.
 
+With exactly one wheel and one source distribution in `dist`, run
+`uv run --locked python scripts/smoke_distributions.py` to reproduce the
+hosted installed-package check. It installs the archives separately
+with Ruff and uses local `gofmt` for a disposable mixed-language audit.
+The check verifies both diagnostic locations, UTF-16 columns, findings
+exit status, and the original source bytes.
+
 ## Earlier local candidate
 
 The local `0.1.0a2` candidate was rebuilt from clean main revision
