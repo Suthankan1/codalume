@@ -28,6 +28,7 @@ _VERSION_REPORT = {
     "google-java-format": re.compile(rb"google-java-format: Version ([0-9]+\.[0-9]+\.[0-9]+)"),
     "terraform": re.compile(rb"([0-9]+\.[0-9]+\.[0-9]+)"),
     "gofmt": re.compile(rb"([0-9]+\.[0-9]+\.[0-9]+)"),
+    "csharpier": re.compile(rb"([0-9]+\.[0-9]+\.[0-9]+)"),
 }
 _PROBE_ENV = frozenset({"SYSTEMROOT", "WINDIR"})
 
@@ -96,6 +97,8 @@ def _version(path: Path, tool: str, root: Path) -> str:
         if tool == "terraform":
             arguments = ["version", "-json"]
             env.update(CHECKPOINT_DISABLE="1", TF_CLI_CONFIG_FILE=os.devnull)
+        if tool == "csharpier":
+            env["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
         if tool == "gofmt":
             companion = "go.exe" if os.name == "nt" else "go"
             probe = _local_candidate(path.with_name(companion), root, root)
@@ -118,6 +121,11 @@ def _version(path: Path, tool: str, root: Path) -> str:
         else (result.stdout, result.stderr)
     )
     limit = 4096 if tool in {"terraform", "gofmt"} else 256
+    if tool == "csharpier" and result.returncode:
+        raise _CandidateError(
+            "CSharpier could not start. Verify that the registered .NET runtime matches "
+            "the installed CSharpier tool target and your architecture."
+        )
     if result.returncode or unexpected or len(report) > limit:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")
     if tool == "terraform":

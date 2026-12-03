@@ -76,13 +76,12 @@ time. An absent digest or unknown target prevents managed acquisition.
   with the upstream ZIP does not decide the licensing of future distribution
   channels. [Pinned license](https://github.com/hashicorp/terraform/blob/v1.16.3/LICENSE)
   [Upstream licensing guidance](https://www.hashicorp.com/en/bsl)
-- **CSharpier.** Retain local use with deterministic runtime checks added
-  when the managed adapter is built. The pinned NuGet package identifies
-  MIT as its license. Provisioning the tool through `dotnet tool install`
-  needs a compatible SDK, and executing the resulting tool needs a compatible
-  runtime. Qualify .NET 10 first and test .NET 11 independently. Defer runtime
-  bundling and SDK acquisition pending a target and notice review. [CSharpier
-  installation](https://csharpier.com/docs/Installation)
+- **CSharpier.** Reuse a trusted local CSharpier 1.4.2 executable with its
+  compatible registered runtime. The pinned NuGet package identifies MIT as
+  its license. Provisioning through `dotnet tool install` needs an SDK.
+  Running an installed tool needs the runtime for its target and architecture.
+  Codalume does not install or bundle the package, runtime, or SDK. See the
+  [local CSharpier setup](managed-csharpier.md) and [upstream installation](https://csharpier.com/docs/Installation).
   [.NET distribution guidance](https://learn.microsoft.com/en-us/dotnet/core/distribution-packaging)
 
 ## Maintenance

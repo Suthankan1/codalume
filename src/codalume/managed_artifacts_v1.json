@@ -225,7 +225,7 @@
       "license": "MIT",
       "runtime": "dotnet-tool",
       "artifacts": {},
-      "deferred_reason": "Qualify a compatible SDK and runtime before adding managed artifacts."
+      "deferred_reason": "Put CSharpier 1.4.2 and its compatible registered .NET runtime on this system. Automatic installation is unavailable."
     }
   }
 }
