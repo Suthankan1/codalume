@@ -15,6 +15,13 @@ The desktop setup smoke reached ready with a verified cached Ruff, reported
 partial coverage with an empty cache in offline mode, and blocked setup in
 Restricted Mode without creating a managed cache.
 
+Run **Codalume: Analyze Project** to publish findings in the Problems panel.
+In a multi-root workspace Codalume uses the active file’s folder or asks you
+to select one. Analysis reads files on disk and leaves source files unchanged.
+Save editor changes and rerun analysis to refresh affected findings. The
+notification supports cancellation. Partial results show available findings
+and list unavailable checks in the Codalume output.
+
 Build and test the TypeScript extension using Node.js 22 or newer.
 
 ```sh
