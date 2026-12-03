@@ -396,6 +396,8 @@ constraints tested with this version.
 
 ### Format Terraform configuration
 
+Development builds can [verify a compatible local Terraform](docs/local-terraform-setup.md).
+
 ```bash
 codalume format [PATH] --language terraform --diff
 codalume format [PATH] --language terraform --write

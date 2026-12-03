@@ -50,7 +50,7 @@ def _require_absolute_local(path: Path) -> None:
         raise ManagedCacheError("Choose an absolute local cache path without parent traversal.")
 
 
-def _check_directories(path: Path, *, private_from: Path) -> None:
+def _check_directories(path: Path, *, private_from: Path, trusted_group: int | None = None) -> None:
     """Check existing components without following cache links or creating directories."""
     _require_absolute_local(path)
     for directory in (*reversed(path.parents), path):
@@ -63,10 +63,14 @@ def _check_directories(path: Path, *, private_from: Path) -> None:
         if is_link(info) or not stat.S_ISDIR(info.st_mode):
             raise ManagedCacheError("The managed cache path must contain only real directories.")
         if os.name != "nt":
-            _check_posix_directory(info, private=directory.is_relative_to(private_from))
+            _check_posix_directory(
+                info, private=directory.is_relative_to(private_from), trusted_group=trusted_group
+            )
 
 
-def _check_posix_directory(info: os.stat_result, *, private: bool) -> None:
+def _check_posix_directory(
+    info: os.stat_result, *, private: bool, trusted_group: int | None = None
+) -> None:
     uid = os.geteuid()
     mode = info.st_mode
     if private:
@@ -74,8 +78,10 @@ def _check_posix_directory(info: os.stat_result, *, private: bool) -> None:
             raise ManagedCacheError("Managed cache directories must be private to this user.")
         if mode & 0o700 != 0o700:
             raise ManagedCacheError("The user needs read, write and search access to the cache.")
-    elif info.st_uid not in (0, uid) or (mode & 0o022 and not mode & stat.S_ISVTX):
-        raise ManagedCacheError("Choose a cache location with trusted parent directories.")
+    else:
+        write_mask = 0o002 if info.st_gid == trusted_group else 0o022
+        if info.st_uid not in (0, uid) or (mode & write_mask and not mode & stat.S_ISVTX):
+            raise ManagedCacheError("Choose a location with trusted parent directories.")
 
 
 @dataclass(frozen=True)

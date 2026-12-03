@@ -13,6 +13,9 @@ class ManagedSetupError(Exception):
     """The requested managed tool is unavailable or cannot safely be prepared."""
 
 
+LOCAL_ONLY_TOOLS = frozenset({"terraform"})
+
+
 def _project_cache(workspace: Path) -> ManagedCache:
     cache = locate_managed_cache()
     if cache.directory.is_relative_to(workspace.resolve()):
@@ -25,6 +28,11 @@ def prepare_tool(
 ) -> ToolResolution:
     """Return a verified cached tool or prepare it with explicit approval."""
     try:
+        if tool in LOCAL_ONLY_TOOLS:
+            selection = resolve_managed_tool(tool, workspace)
+            if selection.executable is None:
+                raise ManagedSetupError(selection.reason)
+            return selection
         cache = _project_cache(workspace)
         selection = resolve_managed_tool(tool, workspace, cache=cache, pinned_only=True)
         if selection.executable is not None:
@@ -49,11 +57,13 @@ def prepare_tool(
         raise ManagedSetupError(str(error)) from error
 
 
-def require_cached_tool(tool: str, workspace: Path) -> Path:
-    """Select only the verified cache for a read-only managed-mode operation."""
+def require_analysis_tool(tool: str, workspace: Path) -> Path:
+    """Select a verified cache or approved local-only tool without downloading."""
     try:
         selection = prepare_tool(tool, workspace, offline=True)
     except ManagedSetupError as error:
+        if tool in LOCAL_ONLY_TOOLS:
+            raise
         raise ManagedSetupError(
             f"{error} Run codalume setup --tool {tool} --yes to prepare it."
         ) from error
