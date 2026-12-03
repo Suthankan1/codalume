@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Codalume setup and analysis protocol v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "request_id",
+    "operation",
+    "sequence",
+    "event"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "operation": {
+      "enum": [
+        "status",
+        "setup",
+        "analyze"
+      ]
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event": {
+      "enum": [
+        "progress",
+        "result"
+      ]
+    },
+    "progress": {
+      "$ref": "#/$defs/progress"
+    },
+    "result": {
+      "$ref": "#/$defs/result"
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "progress"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "required": [
+          "progress"
+        ],
+        "not": {
+          "required": [
+            "result"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "result"
+        ],
+        "not": {
+          "required": [
+            "progress"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "status"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "event": {
+            "const": "result"
+          },
+          "sequence": {
+            "const": 0
+          },
+          "result": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "ready",
+                  "blocked",
+                  "failed"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "setup"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "result": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "ready",
+                  "blocked",
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "analyze"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "result": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "completed",
+                  "partial",
+                  "blocked",
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "required": [
+        "id",
+        "state"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "state": {
+          "enum": [
+            "ready",
+            "analyzed",
+            "missing",
+            "unsupported",
+            "skipped",
+            "failed"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "offline",
+            "consent-required",
+            "tool-missing",
+            "unsupported-language",
+            "unsupported-platform",
+            "download-failed",
+            "integrity-failed",
+            "tool-failed",
+            "cancelled",
+            "policy"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "ready",
+              "analyzed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "reason"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "reason"
+        ]
+      }
+    },
+    "progress": {
+      "type": "object",
+      "required": [
+        "stage"
+      ],
+      "properties": {
+        "stage": {
+          "enum": [
+            "resolve",
+            "download",
+            "verify",
+            "analyze"
+          ]
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "total": [
+          "completed"
+        ]
+      }
+    },
+    "result": {
+      "type": "object",
+      "required": [
+        "outcome",
+        "coverage"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "ready",
+            "completed",
+            "partial",
+            "blocked",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scope"
+          }
+        },
+        "diagnostics": {
+          "$ref": "#/$defs/diagnostics"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "completed",
+              "partial"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "diagnostics"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "diagnostics"
+          ]
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "column_encoding",
+        "diagnostics"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "column_encoding": {
+          "const": "utf-16"
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
