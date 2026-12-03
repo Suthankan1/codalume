@@ -128,9 +128,42 @@
     "google-java-format": {
       "version": "2.0.0",
       "license": "Apache-2.0",
-      "runtime": "native-or-jdk",
-      "artifacts": {},
-      "deferred_reason": "Qualify native and Java runtime options before adding managed artifacts."
+      "runtime": "native-image",
+      "artifacts": {
+        "linux-x64": {
+          "name": "google-java-format_linux-x86-64",
+          "url": "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format_linux-x86-64",
+          "sha256": "c351f587e6dd1f11836be7296894ea2ab3bd91847dbd14101f4f04d390380fe9",
+          "size": 33687816,
+          "format": "raw",
+          "binary_sha256": "c351f587e6dd1f11836be7296894ea2ab3bd91847dbd14101f4f04d390380fe9"
+        },
+        "linux-arm64": {
+          "name": "google-java-format_linux-arm64",
+          "url": "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format_linux-arm64",
+          "sha256": "3193ae2e3a32634a45effc9f575005e7adf202699ab4d9d6488ff1a715588d10",
+          "size": 32901160,
+          "format": "raw",
+          "binary_sha256": "3193ae2e3a32634a45effc9f575005e7adf202699ab4d9d6488ff1a715588d10"
+        },
+        "macos-arm64": {
+          "name": "google-java-format_darwin-arm64",
+          "url": "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format_darwin-arm64",
+          "sha256": "04b13ad486bcc29ef64f7168c2d3eb330e73ae458610ba5bcf44f6018b655dc4",
+          "size": 31549264,
+          "format": "raw",
+          "binary_sha256": "04b13ad486bcc29ef64f7168c2d3eb330e73ae458610ba5bcf44f6018b655dc4"
+        },
+        "windows-x64": {
+          "name": "google-java-format_windows-x86-64.exe",
+          "url": "https://github.com/google/google-java-format/releases/download/v2.0.0/google-java-format_windows-x86-64.exe",
+          "sha256": "6e757021d3b5a8133ca3b5b1915c4cf38dc46ad0886bc9059fcc2ccb7b6036e5",
+          "size": 32956416,
+          "format": "raw",
+          "binary_sha256": "6e757021d3b5a8133ca3b5b1915c4cf38dc46ad0886bc9059fcc2ccb7b6036e5"
+        }
+      },
+      "deferred_reason": "The pinned release has no approved native asset for this target. Use a compatible local formatter."
     },
     "terraform": {
       "version": "1.16.3",
