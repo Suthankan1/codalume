@@ -1,0 +1,40 @@
+name: CI onboarding example
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-onboarding-example.yml
+      - docs/integrations.md
+      - scripts/smoke_ci_onboarding.py
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-onboarding-example.yml
+      - docs/integrations.md
+      - scripts/smoke_ci_onboarding.py
+
+permissions:
+  contents: read
+
+jobs:
+  example:
+    name: Verify noninteractive onboarding and annotations
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.12.15"
+          python-version: "3.11"
+          enable-cache: true
+      - name: Build and exercise the pinned wheel in a clean fixture
+        run: |
+          uv sync --locked --all-groups
+          uv build --wheel
+          uv run --locked python scripts/smoke_ci_onboarding.py dist/*.whl

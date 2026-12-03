@@ -85,6 +85,49 @@ The plan runs isolated Ruff lint and Go formatting checks. Use its status
 as a gate. Status 1 reports findings and fails the step by default. Status 2
 signals an operational error and emits no partial annotations.
 
+### Explicit managed setup and offline checks
+
+To use `setup`, `policy`, and `analyze`, install a development build from an
+exact reviewed Codalume commit that provides those commands. Retain the wheel
+and its digest from the same build. For the original public Alpha 3 package,
+use the [verified GitHub wheel](release.md) with its existing check and audit
+commands. Keep every tool version in the CI environment pinned.
+
+Run setup only in a trusted CI job whose policy permits the listed downloads.
+The following steps use the CLI from the verified development wheel.
+
+```sh
+readiness=0
+codalume status . --format json-v1 || readiness=$?
+test "$readiness" -eq 0 || test "$readiness" -eq 2 || exit "$readiness"
+codalume setup . --language python --yes --format json-v1
+codalume setup . --language python --offline --format json-v1
+codalume analyze . --policy --format json-v1
+```
+
+Initial `status` can return 2 when a required tool is missing. Use it to
+review the scope and download sizes, and handle that status explicitly in a
+setup step. Run permitted downloads with `--yes` and no terminal input.
+Use `--offline` after preparation, or on a separate runner that already has
+the current target's verified managed cache. Cache keys should include the
+runner platform, architecture, and the exact manifest or build digest.
+
+Use `codalume policy .` to preview a new `.codalume.toml` for review. Commit
+the reviewed policy in the project and run `audit . --policy --format github`
+with its pinned executables available for annotation output. Audit exits 0
+for clean code, 1 for findings, and 2 for an operational failure. Treat
+both nonzero statuses as a strict gate when coverage is required.
+
+Unified analysis uses `--format json-v1` for coverage. A partial result has
+status 2 and can contain findings from completed scopes. Inspect `outcome`
+and `coverage` before treating an empty report as clean. When partial
+coverage is allowed, retain and report the missing scopes explicitly.
+
+The [tested workflow](../.github/workflows/ci-onboarding-example.yml) checks
+these behaviors against a disposable fixture. Its permissions are limited
+to reading repository contents. It verifies a real managed Ruff download,
+offline reuse, annotations, and exit statuses without repository secrets.
+
 ## VS Code
 
 Put `codalume` and `ruff` on the editor's `PATH`. Add this task to
