@@ -48,6 +48,7 @@ class ApprovedArtifact:
     sha256: str
     size: int
     format: ArtifactFormat
+    binary_sha256: str
 
 
 @dataclass(frozen=True)
@@ -90,17 +91,30 @@ def _release_asset(
 
 
 def _artifact(tool: str, version: str, target: ManagedTarget, raw: object) -> ApprovedArtifact:
-    if not isinstance(raw, dict) or raw.keys() != {"name", "url", "sha256", "size", "format"}:
+    if not isinstance(raw, dict) or raw.keys() != {
+        "name",
+        "url",
+        "sha256",
+        "size",
+        "format",
+        "binary_sha256",
+    }:
         raise ManagedManifestError(f"Incomplete or unexpected artifact fields for {tool}/{target}.")
     name, url, artifact_format = _release_asset(tool, version, target)
     if (raw["name"], raw["url"], raw["format"]) != (name, url, artifact_format):
         raise ManagedManifestError(f"Unapproved artifact identity or URL for {tool}/{target}.")
-    digest, size = raw["sha256"], raw["size"]
+    digest, size, binary_digest = raw["sha256"], raw["size"], raw["binary_sha256"]
     if not isinstance(digest, str) or _DIGEST.fullmatch(digest) is None:
         raise ManagedManifestError(f"Invalid SHA-256 for {tool}/{target}.")
     if type(size) is not int or not 0 < size <= _MAX_ARTIFACT_BYTES:
         raise ManagedManifestError(f"Invalid artifact size for {tool}/{target}.")
-    return ApprovedArtifact(name, url, digest, size, artifact_format)
+    if (
+        not isinstance(binary_digest, str)
+        or _DIGEST.fullmatch(binary_digest) is None
+        or (artifact_format == "raw" and binary_digest != digest)
+    ):
+        raise ManagedManifestError(f"Invalid executable SHA-256 for {tool}/{target}.")
+    return ApprovedArtifact(name, url, digest, size, artifact_format, binary_digest)
 
 
 def _tool(tool: str, raw: object) -> ManagedTool:
