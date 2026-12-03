@@ -2,6 +2,7 @@
 
 ```sh
 codalume analyze .
+codalume analyze . --explain
 codalume analyze . --format json-v1
 codalume analyze --plan .
 codalume analyze --plan . --language python --language typescript
@@ -27,6 +28,11 @@ Without `--plan`, Codalume runs available scopes read-only. Text output
 groups findings by language, severity, and category and reports coverage
 alongside the findings. JSON output carries the terminal analysis envelope
 and the existing UTF-16 diagnostic document for completed or partial work.
+
+Use `--explain` in text mode for reasons, suggested actions, and fix
+guidance for common findings. Unknown rules keep their original code,
+location, and message, with guidance to consult the tool's documentation.
+Explanations use local metadata and do not affect JSON output or exit status.
 
 Complete analysis returns 0 for clean code and 1 for findings. Partial,
 blocked, failed, and cancelled runs return 2. Partial runs retain findings

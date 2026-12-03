@@ -25,6 +25,7 @@ from codalume.discovery import (
     discover,
     language_of,
 )
+from codalume.explanations import explain
 from codalume.external_formatter import (
     BIOME_LANGUAGES,
     ExternalFormatError,
@@ -295,6 +296,10 @@ def analyze_project(
         typer.Option("--language", help="Select a language. Repeat to add scopes."),
     ] = None,
     output: SetupFormatOption = SetupOutput.text,
+    explain_findings: Annotated[
+        bool,
+        typer.Option("--explain", help="Explain rule intent and review options in text output."),
+    ] = False,
 ) -> None:
     """Analyze discovered source scopes and report findings and coverage."""
     try:
@@ -309,7 +314,7 @@ def analyze_project(
         _report_analysis(AnalysisResult("cancelled", [], []), output)
         return
     if not plan_only:
-        _report_analysis(run_analysis(sources, steps), output)
+        _report_analysis(run_analysis(sources, steps), output, explain_findings=explain_findings)
         return
     plan = [step.readiness for step in steps]
     code, envelope = tool_result("status", plan)
@@ -343,7 +348,9 @@ def analyze_project(
 _FORMAT_FINDINGS = frozenset({"GO001", "JAVA001", "JS001", "TS001", "TF001", "CS001"})
 
 
-def _report_analysis(result: AnalysisResult, output: SetupOutput) -> None:
+def _report_analysis(
+    result: AnalysisResult, output: SetupOutput, *, explain_findings: bool = False
+) -> None:
     if output == SetupOutput.json_v1:
         typer.echo(json.dumps(result.envelope()))
     else:
@@ -364,6 +371,10 @@ def _report_analysis(result: AnalysisResult, output: SetupOutput) -> None:
             for finding in findings:
                 location = f"{_display(finding.path)}:{finding.line}:{finding.column}"
                 typer.echo(f"  {location} {_display(finding.code)} {_display(finding.message)}")
+                if explain_findings:
+                    detail = explain(finding, formatting=category == "formatting")
+                    typer.echo(f"    {detail.title}. {detail.reason}")
+                    typer.echo(f"    {detail.action} {detail.fix}")
         typer.echo(f"Analysis {result.outcome}. {len(result.diagnostics)} findings.")
     if result.exit_code:
         raise typer.Exit(result.exit_code)
