@@ -35,21 +35,16 @@ land on the actively maintained `main` branch. Use the latest alpha or
 review `main` for fixes. Separate maintenance branches for earlier alphas
 are outside the current support scope.
 
-## Planned managed-tool and editor security boundaries
+## Managed-tool and editor security boundaries
 
-The zero-configuration roadmap is proposed work, not an implemented security
-feature. Contributions that download or execute tools must document their
-threat model, artifact provenance, integrity verification, supported platforms,
-cache ownership and extraction limits. Repository configuration must not be
-allowed to select arbitrary download URLs or executable commands. Downloads
-must be explicitly approved, and ordinary existing read-only CLI operations
-must not silently acquire new network or write side effects. Never run tools
-in untrusted editor workspaces by default. Source-code upload and telemetry
-remain off by default; no privileged or global package-manager changes without
-an explicit product decision. Native subprocesses are not a security sandbox.
+Codalume verifies managed tools against its approved manifest and requires
+explicit permission before downloading them. Workspace configuration
+selects supported checks. The editor checks Workspace Trust before starting
+its packaged native core. Analysis stays local, and source writes require
+an explicit operation. Native tools run with the invoking user's permissions.
 
-See [the DX architecture proposal](docs/zero-configuration-dx.md). Report actual
-vulnerabilities privately using the process above, not as public roadmap issues.
+See the [managed-tool and editor trust boundary review](docs/trust-boundary-review.md)
+for the implemented controls, verification and release gates.
 
 ## Scope
 
