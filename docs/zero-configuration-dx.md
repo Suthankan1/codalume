@@ -66,7 +66,8 @@ provenance in an approved manifest. Use bounded downloads and extraction,
 reject traversal/symlink escapes, and protect against concurrent installs,
 partial artifacts and cache tampering. Offline mode never silently fetches.
 Release packaging and Go helper artifacts need independent verification.
-Terraform redistribution remains subject to licensing review.
+The [tool distribution matrix](tool-distribution-matrix.md) records candidate
+targets, version baselines, and deferred licensing decisions.
 
 | State | Meaning |
 | --- | --- |
