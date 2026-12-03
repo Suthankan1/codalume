@@ -111,7 +111,7 @@ def executable(name: str) -> str | None:
     return None
 
 
-def discover(path: Path) -> SourceTree:
+def discover(path: Path, *, trusted_tools: bool = False) -> SourceTree:
     """Scan the selected directory and return sorted paths relative to it."""
     try:
         info = path.lstat()
@@ -126,7 +126,12 @@ def discover(path: Path) -> SourceTree:
         else:
             if is_link((marker / ".git").lstat()):
                 raise DiscoveryError("A linked .git marker is unsupported.")
-            git = executable(GIT_EXECUTABLE)
+            if trusted_tools:
+                from codalume.managed_resolution import trusted_git
+
+                git = trusted_git(marker)
+            else:
+                git = executable(GIT_EXECUTABLE)
             if git is None:
                 raise DiscoveryError("Git is required to scan a Git working tree.")
             top = _git(git, root, "rev-parse", "--show-toplevel").removesuffix(b"\n")

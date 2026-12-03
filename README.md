@@ -254,6 +254,8 @@ diagnostic output.
 Pass `--isolated` to use Ruff's built-in defaults and ignore project and user
 Ruff configuration. Codalume's file discovery and Git exclusions still apply.
 
+Development builds also support [explicit managed Ruff setup](docs/managed-ruff.md).
+
 The command exits with status 0 for a clean check, 1 for lint findings, or 2
 if it cannot complete. JSON output has `schema_version: 1` and a
 `diagnostics` array. Each diagnostic has a scope-relative `path`, 1-based

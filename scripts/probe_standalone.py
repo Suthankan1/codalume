@@ -72,6 +72,8 @@ def _build(work: Path, mode: str) -> tuple[Path, Path]:
         "--noupx",
         "--recursive-copy-metadata",
         "codalume-cli",
+        "--collect-data",
+        "codalume",
         "--log-level",
         "WARN",
         "--name",
