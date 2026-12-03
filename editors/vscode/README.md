@@ -22,6 +22,13 @@ Save editor changes and rerun analysis to refresh affected findings. The
 notification supports cancellation. Partial results show available findings
 and list unavailable checks in the Codalume output.
 
+Save a supported Python file and run **Codalume: Preview Python
+Improvement** to compare the original and proposed changes in a read-only
+diff. Choose safe lint fixes, formatting, or both. On platforms with
+guarded writes, use **Codalume: Apply Reviewed Change** while the diff is
+active and confirm the selected file. Codalume checks that the source still
+matches the review, then refreshes diagnostics after a confirmed write.
+
 Build and test the TypeScript extension using Node.js 22 or newer.
 
 ```sh

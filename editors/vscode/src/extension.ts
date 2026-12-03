@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { checkCore, CoreEnvironment, CoreStatus, resolveCore, runVersion } from "./core";
 import { CoreCancelled, invokeCore } from "./process";
 import { registerProjectAnalysis } from "./project-analysis";
+import { registerReview } from "./review";
 import { setupProject } from "./setup";
 
 function selectedFolder(): vscode.WorkspaceFolder | undefined {
@@ -26,6 +27,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const activeSetup = new Map<string, AbortController>();
   const output = vscode.window.createOutputChannel("Codalume");
   registerProjectAnalysis(context, output, (folder) => coreEnvironment(context, folder), selectedFolder);
+  registerReview(context, (folder) => coreEnvironment(context, folder));
   context.subscriptions.push(output, new vscode.Disposable(() => {
     for (const task of activeSetup.values()) task.abort();
   }));
