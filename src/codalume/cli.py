@@ -59,9 +59,9 @@ from codalume.project_setup import (
     tool_result,
 )
 from codalume.readability import ReadabilityError, analyze, load_limits
-from codalume.ruff_adapter import RuffError, propose_changes
+from codalume.ruff_adapter import RuffError, propose_changes, run_ruff
 from codalume.source_edit import SourceChange, apply_changes, supports_write, unified_patch
-from codalume.source_io import SourceError
+from codalume.source_io import MAX_SOURCE_BYTES, SourceError
 from codalume.terminal_menu import choose_actions, interactive_terminal
 
 app = typer.Typer(
@@ -892,6 +892,43 @@ def format_sources(
         language=language,
         managed=managed,
     )
+
+
+@app.command("format-buffer", hidden=True)
+def format_buffer(
+    path: DirectoryArgument = Path("."),
+    *,
+    file: Annotated[Path, typer.Option("--file", help="Existing Python file for the buffer.")],
+) -> None:
+    """Read a UTF-8 editor snapshot and return formatting without editing a file."""
+    try:
+        stream = typer.get_binary_stream("stdin")
+        if stream.isatty():
+            raise SourceError("Supply a UTF-8 source buffer on stdin.")
+        sources = _sources(path, trusted_tools=True, file=file)
+        if not sources.python_files:
+            raise SourceError("Select an included Python file.")
+        content = stream.read(MAX_SOURCE_BYTES + 1)
+        if len(content) > MAX_SOURCE_BYTES:
+            raise SourceError("The editor buffer is larger than 8 MiB.")
+        if b"\0" in content:
+            raise SourceError("The editor buffer contains a null byte.")
+        try:
+            content.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise SourceError("The editor buffer must be UTF-8.") from error
+        tool = require_analysis_tool("ruff", sources.repository or sources.root)
+        result = run_ruff(
+            str(tool), sources.root, sources.python_files[0], content, "format", "--isolated"
+        )
+        if result.returncode or len(result.stdout) > MAX_SOURCE_BYTES:
+            raise RuffError("Ruff did not return a supported formatted buffer.")
+    except (ManagedSetupError, RuffError, SourceError) as error:
+        typer.echo(f"codalume: {error}", err=True)
+        raise typer.Exit(2) from error
+    output = typer.get_binary_stream("stdout")
+    output.write(result.stdout)
+    output.flush()
 
 
 @app.command()
