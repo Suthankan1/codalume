@@ -14,7 +14,7 @@ from codalume.coordinates import decode_snapshot, utf16_diagnostics
 from codalume.diagnostics import Diagnostic, sorted_diagnostics
 from codalume.discovery import SourceTree, executable
 from codalume.source_edit import EditProposals, SourceChange
-from codalume.source_io import read_snapshot, read_source
+from codalume.source_io import MAX_SOURCE_BYTES, read_snapshot, read_source
 from codalume.tool_process import ToolOutputError, run_tool
 
 RUFF_EXECUTABLE = "ruff"
@@ -100,6 +100,7 @@ def propose_changes(
     lint_fixes: bool,
     isolated: bool = False,
     executable_path: Path | None = None,
+    format_after_fixes: bool = False,
 ) -> list[SourceChange]:
     files = sources.python_files
     if not files:
@@ -128,10 +129,22 @@ def propose_changes(
             result = run_ruff(tool, sources.root, file, before.content, "format", *config)
         if result.returncode:
             raise RuffError(f"Ruff could not propose changes for {file.as_posix()!r}.")
-        if result.stdout != before.content:
-            if lint_fixes and not isolated:
-                _verify_fix_safety(tool, sources.root, file)
-            proposals.add(file, before, result.stdout)
+        content = result.stdout
+        if content != before.content and lint_fixes and not isolated:
+            _verify_fix_safety(tool, sources.root, file)
+        if lint_fixes and format_after_fixes:
+            if len(content) > MAX_SOURCE_BYTES:
+                raise RuffError(
+                    f"Ruff fix output exceeds the source limit for {file.as_posix()!r}."
+                )
+            result = run_ruff(tool, sources.root, file, content, "format", *config)
+            if result.returncode:
+                raise RuffError(
+                    f"Ruff could not format the proposed fixes for {file.as_posix()!r}."
+                )
+            content = result.stdout
+        if content != before.content:
+            proposals.add(file, before, content)
     return proposals.changes
 
 
