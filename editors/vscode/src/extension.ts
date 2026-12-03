@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { checkCore, CoreEnvironment, CoreStatus, resolveCore, runVersion } from "./core";
 import { CoreCancelled, invokeCore } from "./process";
+import { registerFormatter } from "./formatter";
 import { registerDashboard } from "./dashboard";
 import { registerProjectAnalysis } from "./project-analysis";
 import { registerReview } from "./review";
@@ -31,6 +32,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const showAnalysis = registerDashboard(context, problems, selectedFolder);
   registerProjectAnalysis(context, output, (folder) => coreEnvironment(context, folder), selectedFolder, problems, showAnalysis);
   registerReview(context, (folder) => coreEnvironment(context, folder));
+  registerFormatter(context, output, (folder) => coreEnvironment(context, folder));
   context.subscriptions.push(output, problems, new vscode.Disposable(() => {
     for (const task of activeSetup.values()) task.abort();
   }));

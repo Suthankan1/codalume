@@ -41,6 +41,21 @@ guarded writes, use **Codalume: Apply Reviewed Change** while the diff is
 active and confirm the selected file. Codalume checks that the source still
 matches the review, then refreshes diagnostics after a confirmed write.
 
+To opt in to Python format-on-save, select **Codalume** as the language’s
+Default Formatter and enable **Editor: Format On Save** for Python.
+
+```json
+"[python]": {
+  "editor.defaultFormatter": "codalume.codalume",
+  "editor.formatOnSave": true
+}
+```
+
+The native whole-document provider formats the current buffer using cached
+Ruff. VS Code owns saving the result. Another selected formatter keeps
+control of its language. Use a supported, trusted local workspace and an
+existing Python source file. Unsaved edits in that file can be formatted.
+
 Build and test the TypeScript extension using Node.js 22 or newer.
 
 ```sh
