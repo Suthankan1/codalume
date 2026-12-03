@@ -212,7 +212,9 @@ def main() -> None:
         empty_path = work / "empty-path"
         empty_path.mkdir()
         env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
-        env.update(PATH=str(empty_path), NO_COLOR="1", TERM="dumb", PYTHONUTF8="1")
+        env.update(
+            PATH=str(empty_path), NO_COLOR="1", TERM="dumb", PYTHONUTF8="1", TYPER_USE_RICH="0"
+        )
         _compare(packaged, wheel, workspace, env)
         print(f"{platform.system()} {platform.machine()} CPython {platform.python_version()}")
         print(f"{args.mode}: help, version, JSON v2, statuses 0/1/2 and read-only checks passed")

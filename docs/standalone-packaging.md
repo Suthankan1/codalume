@@ -30,8 +30,10 @@ uv run --no-project --python 3.11 python scripts/probe_standalone.py --mode onef
 The [prototype workflow](../.github/workflows/standalone-prototype.yml) runs
 the one-folder smoke on fresh hosted runners for Linux, macOS, and Windows.
 It invokes both programs by absolute path with an empty directory on PATH.
-It compares help, version, UTF-16 JSON, and exit statuses 0, 1 and 2 with
-the wheel and checks that the commands preserve the fixture bytes.
+It compares plain-terminal help, version, UTF-16 JSON, and exit statuses
+0, 1 and 2 with the wheel and checks that the commands preserve the
+fixture bytes. The plain renderer gives both Windows launchers the same
+help presentation regardless of their console encodings.
 
 On an arm64 macOS development machine with CPython 3.11.18, both bundle
 modes matched the wheel. Initial samples put one-folder startup under
