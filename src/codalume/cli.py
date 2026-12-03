@@ -4,7 +4,7 @@ from dataclasses import asdict
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Never
 
 import typer
 
@@ -13,6 +13,7 @@ from codalume.analysis import AnalysisResult, run_analysis
 from codalume.analysis_plan import plan_analysis
 from codalume.audit import audit_checks
 from codalume.biome import BiomeError, lint_biome
+from codalume.cache_maintenance import cache_inventory, cache_update, prune_pending
 from codalume.capabilities import CAPABILITIES, tool_availability
 from codalume.checks import run_check
 from codalume.coordinates import CoordinateError
@@ -38,6 +39,9 @@ from codalume.improvements import (
     propose_improvements,
     review_token,
 )
+from codalume.managed_artifacts import ManagedArtifactError
+from codalume.managed_cache import ManagedCacheError, locate_managed_cache
+from codalume.managed_manifest import ManagedManifestError
 from codalume.managed_setup import (
     LOCAL_ONLY_TOOLS,
     ManagedSetupError,
@@ -65,6 +69,8 @@ app = typer.Typer(
     add_completion=False,
     invoke_without_command=True,
 )
+cache_app = typer.Typer(help="Inspect and maintain managed tools.", no_args_is_help=True)
+app.add_typer(cache_app, name="cache")
 
 
 def _version_callback(value: bool) -> None:
@@ -231,6 +237,71 @@ class ManagedToolName(StrEnum):
     terraform = "terraform"
     gofmt = "gofmt"
     csharpier = "csharpier"
+
+
+@cache_app.command("list")
+def list_cache() -> None:
+    """List installed tool versions and cache file sizes for this platform."""
+    try:
+        inventory = cache_inventory(locate_managed_cache())
+    except (ManagedCacheError, ManagedManifestError, OSError) as exc:
+        _cache_error(exc)
+    for item in inventory:
+        active = "active" if item.active else "no active generation"
+        unit = "generation" if item.generations == 1 else "generations"
+        typer.echo(
+            f"{item.tool} {item.version} {active}, {item.generations} {unit}, "
+            f"{item.bytes:,} installed bytes, {item.pending_bytes:,} staging bytes."
+        )
+    if not inventory:
+        typer.echo("No managed tool versions installed.")
+
+
+@cache_app.command("update")
+def update_cache(
+    tool: Annotated[ManagedToolName, typer.Argument(help="Managed tool to update.")],
+    yes: Annotated[bool, typer.Option("--yes", help="Approve the pinned download.")] = False,
+) -> None:
+    """Preview or explicitly install the version pinned by this Codalume build."""
+    try:
+        version, size, verified = cache_update(locate_managed_cache(), tool.value, approve=yes)
+    except (ManagedArtifactError, ManagedCacheError, ManagedManifestError, OSError) as exc:
+        _cache_error(exc)
+    if verified:
+        typer.echo(f"{tool.value} {version} verified in the managed cache.")
+    else:
+        typer.echo(
+            f"Pinned {tool.value} {version} needs a {size:,}-byte download. Use --yes to approve."
+        )
+
+
+@cache_app.command("prune")
+def prune_cache(
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Remove abandoned unpublished staging.")
+    ] = False,
+) -> None:
+    """Preview or remove unpublished staging from interrupted installations."""
+    try:
+        cache = locate_managed_cache()
+        pending = [item for item in cache_inventory(cache) if item.pending]
+        for item in pending:
+            if yes:
+                prune_pending(cache, item)
+            verb = "Checked and cleared" if yes else "Would clear"
+            typer.echo(f"{verb} staging for {item.tool} {item.version}.")
+    except (ManagedCacheError, ManagedManifestError, OSError) as exc:
+        _cache_error(exc)
+    if not pending:
+        typer.echo("No unpublished staging found.")
+
+
+def _cache_error(error: Exception) -> Never:
+    message = (
+        "Cannot access the private managed cache." if isinstance(error, OSError) else str(error)
+    )
+    typer.echo(f"codalume: {message}", err=True)
+    raise typer.Exit(2) from error
 
 
 _MANAGED_TOOLS = {

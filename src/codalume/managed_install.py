@@ -56,14 +56,18 @@ def _require_regular(info: os.stat_result) -> None:
 
 
 @contextmanager
-def _open_regular(path: Path, *, lock_file: bool = False) -> Iterator[BinaryIO]:
+def _open_regular(
+    path: Path, *, lock_file: bool = False, create_lock: bool = True
+) -> Iterator[BinaryIO]:
     base_flags = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
         _require_regular(path.lstat())
     except FileNotFoundError:
-        if not lock_file:
+        if not lock_file or not create_lock:
             raise
-    flags = os.O_RDWR | os.O_CREAT if lock_file else os.O_RDONLY
+    flags = os.O_RDWR if lock_file else os.O_RDONLY
+    if lock_file and create_lock:
+        flags |= os.O_CREAT
     fd = os.open(path, base_flags | flags | getattr(os, "O_BINARY", 0), 0o600)
     try:
         info = os.fstat(fd)
@@ -89,9 +93,9 @@ def _lock_attempt(fd: int) -> None:
 
 
 @contextmanager
-def _entry_lock(path: Path, timeout: float = _LOCK_WAIT) -> Iterator[None]:
+def _entry_lock(path: Path, timeout: float = _LOCK_WAIT, *, create: bool = True) -> Iterator[None]:
     deadline = monotonic() + timeout
-    with _open_regular(path, lock_file=True) as handle:
+    with _open_regular(path, lock_file=True, create_lock=create) as handle:
         while True:
             try:
                 _lock_attempt(handle.fileno())
@@ -165,10 +169,7 @@ def _remove_pending(entry: Path, executable: str) -> None:
     directory.rmdir()
 
 
-def _publish(
-    cache: ManagedCache, entry: Path, tool: str, executable: str, artifact: ApprovedArtifact
-) -> Path:
-    _remove_pending(entry, executable)
+def _remove_pending_pointer(entry: Path) -> None:
     pointer_tmp = entry / ".active.pending"
     try:
         _require_regular(pointer_tmp.lstat())
@@ -176,6 +177,14 @@ def _publish(
         pointer_tmp.unlink()
     except FileNotFoundError:
         pass
+
+
+def _publish(
+    cache: ManagedCache, entry: Path, tool: str, executable: str, artifact: ApprovedArtifact
+) -> Path:
+    _remove_pending(entry, executable)
+    _remove_pending_pointer(entry)
+    pointer_tmp = entry / ".active.pending"
     pending = entry / ".pending"
     pending.mkdir(mode=0o700)
     _windows_permissions(pending)
