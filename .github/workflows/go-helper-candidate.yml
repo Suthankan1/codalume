@@ -1,6 +1,12 @@
 name: Go helper candidate
 
 on:
+  workflow_dispatch:
+    inputs:
+      source_revision:
+        description: Exact approved source commit for an unpublished Go helper candidate
+        required: true
+        type: string
   pull_request:
     branches: [main]
     paths:
@@ -30,6 +36,7 @@ jobs:
       - name: Check out candidate source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
@@ -42,5 +49,29 @@ jobs:
         with:
           go-version: "1.26.0"
           cache: false
+      - name: Check out the requested immutable source
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source_revision }}
+          path: release-source
+          persist-credentials: false
       - name: Build and verify a native helper candidate
-        run: uv run --locked python scripts/build_go_helper.py --out-dir dist/go-helper-candidate --native-smoke
+        env:
+          CODALUME_HELPER_REVISION: ${{ inputs.source_revision }}
+          CODALUME_HELPER_EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          source_args=()
+          if [[ "$CODALUME_HELPER_EVENT" == workflow_dispatch ]]; then
+            source_args=(--source-root release-source --source-revision "$CODALUME_HELPER_REVISION")
+          fi
+          uv run --locked python scripts/build_go_helper.py --out-dir dist/go-helper-candidate --native-smoke "${source_args[@]}"
+      - name: Retain the verified candidate
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: go-helper-${{ runner.os }}-${{ runner.arch }}
+          path: dist/go-helper-candidate/*
+          if-no-files-found: error
+          retention-days: 7

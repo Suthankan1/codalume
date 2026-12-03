@@ -61,7 +61,10 @@ smoke opens the produced archive and runs protocol versions 1, 2 and 3
 from the extracted binary.
 
 The [candidate CI workflow](../.github/workflows/go-helper-candidate.yml)
-checks Linux x64 and arm64, macOS arm64 and Windows x64. Its outputs are
-candidate evidence. Approved release assets and the corresponding public
-manifest entry are still required before the managed resolver can install
-an official helper.
+checks Linux x64 and arm64, macOS arm64 and Windows x64. A manual run accepts
+the full approved source commit, checks out that revision separately from the
+build tooling, and retains each verified archive and checksum as a CI artifact.
+The native smoke runs both the three protocol handshakes and the CLI against
+the extracted executable with no Go compiler on its PATH. Release publication
+requires separate approval and a comparison of the recorded source, target,
+protocols, and checksums before using the candidate archives.
