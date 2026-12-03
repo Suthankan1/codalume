@@ -33,6 +33,12 @@ _RUFF_TARGETS = {
     "windows": "pc-windows-msvc.zip",
 }
 _BIOME_TARGETS = {"linux": "linux", "macos": "darwin", "windows": "win32"}
+_JAVA_NATIVE_TARGETS = {
+    ManagedTarget.linux_x64: "linux-x86-64",
+    ManagedTarget.linux_arm64: "linux-arm64",
+    ManagedTarget.macos_arm64: "darwin-arm64",
+    ManagedTarget.windows_x64: "windows-x86-64.exe",
+}
 
 ArtifactFormat = Literal["raw", "zip", "tar.gz"]
 
@@ -87,6 +93,13 @@ def _release_asset(
         name = f"biome-{_BIOME_TARGETS[os_id]}-{arch}{suffix}"
         tag = quote(f"@biomejs/biome@{version}", safe="/")
         return name, f"https://github.com/biomejs/biome/releases/download/{tag}/{name}", "raw"
+    if tool == "google-java-format" and target in _JAVA_NATIVE_TARGETS:
+        name = f"google-java-format_{_JAVA_NATIVE_TARGETS[target]}"
+        return (
+            name,
+            f"https://github.com/google/google-java-format/releases/download/v{version}/{name}",
+            "raw",
+        )
     raise ManagedManifestError(f"No approved upstream artifact source for {tool}.")
 
 

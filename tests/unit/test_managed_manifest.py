@@ -21,8 +21,20 @@ def test_packaged_manifest_covers_every_managed_target() -> None:
     assert all(
         not tool.artifacts and tool.deferred_reason
         for name, tool in tools.items()
-        if name not in {"ruff", "biome"}
+        if name not in {"ruff", "biome", "google-java-format"}
     )
+
+
+def test_java_manifest_only_approves_native_release_targets() -> None:
+    java = load_managed_manifest()["google-java-format"]
+    assert set(java.artifacts) == {
+        ManagedTarget.macos_arm64,
+        ManagedTarget.linux_arm64,
+        ManagedTarget.linux_x64,
+        ManagedTarget.windows_x64,
+    }
+    assert java.version == "2.0.0" and java.deferred_reason
+    assert all(asset.format == "raw" and asset.binary_sha256 == asset.sha256 for asset in java.artifacts.values())
 
 
 def test_manifest_does_not_read_repository_configuration(

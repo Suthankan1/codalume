@@ -23,6 +23,7 @@ Provenance = Literal["override", "path", "managed"]
 _VERSION_REPORT = {
     "ruff": re.compile(rb"ruff ([0-9]+\.[0-9]+\.[0-9]+)"),
     "biome": re.compile(rb"Version: ([0-9]+\.[0-9]+\.[0-9]+)"),
+    "google-java-format": re.compile(rb"google-java-format: Version ([0-9]+\.[0-9]+\.[0-9]+)"),
 }
 _PROBE_ENV = frozenset({"SYSTEMROOT", "WINDIR"})
 
@@ -83,9 +84,12 @@ def _version(path: Path, tool: str, root: Path) -> str:
         raise _CandidateError(f"The {tool} version probe timed out.") from None
     except (OSError, ToolOutputError, ValueError):
         raise _CandidateError(f"The {tool} version probe could not run.") from None
-    if result.returncode or result.stderr or len(result.stdout) > 256:
+    report, unexpected = (
+        (result.stderr, result.stdout) if tool == "google-java-format" else (result.stdout, result.stderr)
+    )
+    if result.returncode or unexpected or len(report) > 256:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")
-    match = _VERSION_REPORT[tool].fullmatch(result.stdout.strip())
+    match = _VERSION_REPORT[tool].fullmatch(report.strip())
     if match is None:
         raise _CandidateError(f"The {tool} version probe returned an unexpected response.")
     return match[1].decode("ascii")
