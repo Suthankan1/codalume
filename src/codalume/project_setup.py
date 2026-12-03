@@ -12,7 +12,7 @@ from codalume.managed_install import InstalledArtifactError, installed_managed_t
 from codalume.managed_manifest import ManagedManifestError, ManagedTool, load_managed_manifest
 from codalume.managed_setup import ManagedSetupError, _project_cache, prepare_tool
 
-Readiness = Literal["ready", "missing", "unsupported", "failed", "skipped"]
+Readiness = Literal["ready", "analyzed", "missing", "unsupported", "failed", "skipped"]
 Operation = Literal["setup", "status"]
 
 

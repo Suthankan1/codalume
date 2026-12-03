@@ -1,4 +1,5 @@
 import json
+from collections import defaultdict
 from dataclasses import asdict
 from enum import StrEnum
 from pathlib import Path
@@ -7,6 +8,7 @@ from typing import Annotated
 import typer
 
 from codalume import __version__
+from codalume.analysis import AnalysisResult, run_analysis
 from codalume.analysis_plan import plan_analysis
 from codalume.audit import audit_checks
 from codalume.biome import BiomeError, lint_biome
@@ -248,8 +250,10 @@ def _report_setup(
 
 @app.command("analyze")
 def analyze_project(
-    path: Annotated[Path, typer.Argument(help="Workspace to plan.")] = Path("."),
-    plan_only: Annotated[bool, typer.Option("--plan", help="Show the analysis plan.")] = False,
+    path: Annotated[Path, typer.Argument(help="Workspace to analyze.")] = Path("."),
+    plan_only: Annotated[
+        bool, typer.Option("--plan", help="Show readiness without analyzing source files.")
+    ] = False,
     use_policy: Annotated[
         bool, typer.Option("--policy", help="Use the scoped .codalume.toml plan.")
     ] = False,
@@ -259,16 +263,21 @@ def analyze_project(
     ] = None,
     output: SetupFormatOption = SetupOutput.text,
 ) -> None:
-    """Plan read-only analysis across available source scopes."""
-    if not plan_only:
-        typer.echo("codalume: Select --plan to inspect analysis readiness.", err=True)
-        raise typer.Exit(2)
-    sources = _sources(path, trusted_tools=True)
+    """Analyze discovered source scopes and report findings and coverage."""
     try:
-        steps = plan_analysis(sources, use_policy=use_policy, selectors=languages)
+        sources = _sources(path, trusted_tools=True)
+        steps = plan_analysis(
+            sources, use_policy=use_policy, selectors=languages, include_readability=True
+        )
     except PolicyError as error:
         typer.echo(f"codalume: {error}", err=True)
         raise typer.Exit(2) from error
+    except KeyboardInterrupt:
+        _report_analysis(AnalysisResult("cancelled", [], []), output)
+        return
+    if not plan_only:
+        _report_analysis(run_analysis(sources, steps), output)
+        return
     plan = [step.readiness for step in steps]
     code, envelope = tool_result("status", plan)
     if output == SetupOutput.json_v1:
@@ -276,11 +285,11 @@ def analyze_project(
             "plan": [
                 {
                     "scope": step.readiness.scopes[0],
-                    "mode": step.check.mode.value,
+                    "mode": step.check.mode.value if step.check is not None else "builtin",
                     "tool": step.readiness.tool,
                 }
                 for step in steps
-                if step.check is not None
+                if step.check is not None or step.readability
             ]
         }
         typer.echo(json.dumps(envelope))
@@ -289,11 +298,42 @@ def analyze_project(
     else:
         for step in steps:
             mode = f" ({step.check.mode.value})" if step.check is not None else ""
+            if step.readability:
+                mode = " (builtin)"
             typer.echo(
                 f"{step.readiness.scopes[0]}{mode} {step.readiness.state}. {step.readiness.message}"
             )
     if code:
         raise typer.Exit(code)
+
+
+_FORMAT_FINDINGS = frozenset({"GO001", "JAVA001", "JS001", "TS001", "TF001", "CS001"})
+
+
+def _report_analysis(result: AnalysisResult, output: SetupOutput) -> None:
+    if output == SetupOutput.json_v1:
+        typer.echo(json.dumps(result.envelope()))
+    else:
+        _print_tool_plan(result.coverage)
+        grouped: dict[tuple[str, str, str], list[Diagnostic]] = defaultdict(list)
+        for finding in result.diagnostics:
+            language = language_of(Path(finding.path))
+            category = "lint"
+            if finding.code in _FORMAT_FINDINGS:
+                category = "formatting"
+            elif finding.code.startswith("PY"):
+                category = "readability"
+            grouped[
+                (language.value if language is not None else "source", finding.severity, category)
+            ].append(finding)
+        for (language, severity, category), findings in sorted(grouped.items()):
+            typer.echo(f"{language} {_display(severity)} {category} ({len(findings)})")
+            for finding in findings:
+                location = f"{_display(finding.path)}:{finding.line}:{finding.column}"
+                typer.echo(f"  {location} {_display(finding.code)} {_display(finding.message)}")
+        typer.echo(f"Analysis {result.outcome}. {len(result.diagnostics)} findings.")
+    if result.exit_code:
+        raise typer.Exit(result.exit_code)
 
 
 @app.command()

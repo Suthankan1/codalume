@@ -29,6 +29,7 @@ class AnalysisStep:
     check: PlannedCheck | None
     readiness: ToolReadiness
     executable: Path | None = None
+    readability: bool = False
 
 
 def _languages(selectors: list[str] | None) -> tuple[set[Language] | None, list[str]]:
@@ -61,7 +62,11 @@ def _resolve(tool: str, root: Path) -> ToolResolution:
 
 
 def plan_analysis(
-    sources: SourceTree, *, use_policy: bool = False, selectors: list[str] | None = None
+    sources: SourceTree,
+    *,
+    use_policy: bool = False,
+    selectors: list[str] | None = None,
+    include_readability: bool = False,
 ) -> list[AnalysisStep]:
     """Select nonempty checks and resolve the tools required to run them."""
     if use_policy and selectors is not None:
@@ -97,6 +102,16 @@ def plan_analysis(
             None if ready else "tool-missing",
         )
         steps.append(AnalysisStep(check, readiness, tool_resolution.executable))
+        if include_readability and not use_policy and check.language == Language.python:
+            steps.append(
+                AnalysisStep(
+                    None,
+                    ToolReadiness(
+                        "builtin", ("python:readability",), "ready", "Uses local Python AST."
+                    ),
+                    readability=True,
+                )
+            )
     steps.extend(
         AnalysisStep(
             None,

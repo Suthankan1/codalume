@@ -92,10 +92,12 @@ def test_plan_reports_missing_and_explicit_unsupported_languages(
     assert envelope["result"]["outcome"] == "blocked"
     assert [(row["id"], row["state"]) for row in envelope["result"]["coverage"]] == [
         ("python:check", "missing"),
+        ("python:readability", "ready"),
         ("rust:check", "unsupported"),
     ]
     assert envelope["extensions"]["plan"] == [
-        {"scope": "python:check", "mode": "isolated", "tool": "ruff"}
+        {"scope": "python:check", "mode": "isolated", "tool": "ruff"},
+        {"scope": "python:readability", "mode": "builtin", "tool": "builtin"},
     ]
 
 
